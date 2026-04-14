@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "controls": {"args": ["-m", "osprey.mcp_server.control_system"], "command": "python", "env": {"CONFIG_FILE": "/sdf/group/mli/zhezhang/AgenticOpt/Otter/config.yml", "EPICS_CA_ADDR_LIST": "${EPICS_CA_ADDR_LIST:-}", "OSPREY_CONFIG": "/sdf/group/mli/zhezhang/AgenticOpt/Otter/config.yml"}},
+    "python": {"args": ["-m", "osprey.mcp_server.python_executor"], "command": "python", "env": {"ANTHROPIC_API_KEY": "${ANTHROPIC_API_KEY:-}", "CONFIG_FILE": "/sdf/group/mli/zhezhang/AgenticOpt/Otter/config.yml", "OSPREY_CONFIG": "/sdf/group/mli/zhezhang/AgenticOpt/Otter/config.yml"}},
+    "workspace": {"args": ["-m", "osprey.mcp_server.workspace"], "command": "python", "env": {"OSPREY_CONFIG": "/sdf/group/mli/zhezhang/AgenticOpt/Otter/config.yml"}},
+    "ariel": {"args": ["-m", "osprey.mcp_server.ariel"], "command": "python", "env": {"ANTHROPIC_API_KEY": "${ANTHROPIC_API_KEY:-}", "OSPREY_CONFIG": "/sdf/group/mli/zhezhang/AgenticOpt/Otter/config.yml"}}
+  }
+}

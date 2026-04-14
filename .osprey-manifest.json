@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.1.0",
+  "creation": {
+    "osprey_version": "0.11.5",
+    "timestamp": "2026-04-14T19:32:13.608557+00:00",
+    "template": "control_assistant",
+    "data_bundle": "control_assistant",
+    "registry_style": "extend",
+    "claude_code_only": true
+  },
+  "init_args": {
+    "project_name": "Otter",
+    "template": "control_assistant",
+    "registry_style": "extend",
+    "provider": "stanford",
+    "model": "claude-haiku-4-5"
+  },
+  "reproducible_command": "osprey init Otter --template control_assistant --provider stanford --model claude-haiku-4-5",
+  "file_checksums": {
+    "CLAUDE.md": "sha256:92c2d7e6c66bbfbd4fd43c7b8fbe38f85a021c10392a53f093e21b462f078d45",
+    "config.yml": "sha256:3cbf78f07975ec2b2dc657eef259510a49747035d8af7583caeea4b39ae301d1",
+    "README.md": "sha256:45c6f20f84e3dadab223e1743af54a6939948a3c9a5670f6579db0e263b04d69",
+    ".mcp.json": "sha256:9ec14e2eead3dc3a3fc0a62c16a1255009b1ec0c49d25e5f049325d97b8b7413",
+    "services/docker-compose.yml.j2": "sha256:9d90b825dbe682df324106b25f3e60a22015ef5b924650825792c33b381661b6",
+    "services/postgresql/docker-compose.yml.j2": "sha256:bf323b239e6d99157c0e4a862293799e6b40eec9a16704e05e4b9a097a0c9341",
+    ".claude/settings.json": "sha256:5c7e09a279bb5facff397e040f3ef5e65da4181d2a27fdf62c4158485707e83e",
+    ".claude/statusline.py": "sha256:4de38dabe3f3c375546028cbce4dace4e76b82400afa2c2c88e642ae438b2ae5",
+    ".claude/rules/safety.md": "sha256:5023dc901c2819a153be9bcf71729a35c3dabab51092712462b49de0e2001952",
+    ".claude/rules/workflows.md": "sha256:8053ff895a9da6392f69d7a71edf2a745afa847959e98ce2d6f16eb11906a19b",
+    ".claude/rules/artifacts.md": "sha256:5ca8de25ffc7b1ec3551113ebb1ecbb5bb7966349b26e890b2645d61b0833809",
+    ".claude/rules/facility.md": "sha256:d6e5f4a54ab43d175f9344e460f610fa6e297542c54e6d4c5aaa4661a422d318",
+    ".claude/rules/error-handling.md": "sha256:fa022b63f8335f07257507fd17a62e4a9dc025eb8c6475ec5c2051d16a0b5998",
+    ".claude/rules/data-visualization.md": "sha256:51a4c56ab1b93ab2a4a1717fa1bd3a5af834d39f829aacc7ffdea4b925803b2f",
+    ".claude/rules/timezone.md": "sha256:143ec543ac4bba20d0903116cba9b1c318e2574b3a96dc64458d541977273bed",
+    ".claude/rules/control-system-safety.md": "sha256:b9c3afd232b32d44ffdad1bab41bb05e3b4d4c25833cd4c52d05d532b32ac64c",
+    ".claude/rules/python-execution.md": "sha256:81e76d6569a877cad095d9646e953865efc3dbcbe4d74f9ca70148045c9cfad8",
+    ".claude/output-styles/control-operator.md": "sha256:4ba4bc11c44ce34103c998780f0ec007ad22776dfd118606d3794347f5c297c0",
+    ".claude/skills/diagnose/SKILL.md": "sha256:b8155e5e5a1ca0c5051bc95f0bf463d621141535481d35914fce228841d61b4e",
+    ".claude/skills/demo-gallery/SKILL.md": "sha256:4e2564807682dc5379aa8d952f0f5b873ca49b6d490f2697a29d8c0c49dd2c18",
+    ".claude/skills/setup-mode/SKILL.md": "sha256:d6dad6f2cdab14090b456837b1c62cbdb4ad46b4aaecd228770c65dbce6df4f7",
+    ".claude/skills/session-report/SKILL.md": "sha256:6ec9ae5cf4e2dbfb90bce22a99aa26e56bdd958c0d285a8d8f9bc9d868bec6fe",
+    ".claude/skills/session-report/reference.md": "sha256:dd4b02e49bf06e62e3cef8d8571a82aceeadc4b42c20d3eb2fe502e62d7228b6",
+    ".claude/hooks/osprey_writes_check.py": "sha256:76c6b642e7a392680f0f7842af216568df9a9d1716fe0a119b68a21a903eb8c5",
+    ".claude/hooks/osprey_notebook_update.py": "sha256:3b5bd259fe13e050aecbffcffc75427389c81bc6d9fc73a004400380eb7d4f04",
+    ".claude/hooks/osprey_limits.py": "sha256:4d7b7b6f6613126e43d84beb03cd4127efa8d7590c9514ee1ee40242760df231",
+    ".claude/hooks/hook_config.json": "sha256:b20444603db59721fc05927d4f3fce6030554950de42959b45776c293fd190f4",
+    ".claude/hooks/osprey_error_guidance.py": "sha256:0924c0564e154ed67be190a4f82fa6621f0858bc1ba319f4eda249dffea1800f",
+    ".claude/hooks/osprey_cf_feedback_capture.py": "sha256:a17afa5b7792cd8118fc116d5a4b766a1fee8af745e55d15b753157ef6e96284",
+    ".claude/hooks/osprey_memory_guard.py": "sha256:8b1f9ad1266314f424e15b54212bd8f28d3783f0b2570e5eb155e42035ca1f42",
+    ".claude/hooks/osprey_hook_log.py": "sha256:fc839e345db1a4a9d21e8775cd976760e8c157617bad50dbb22d34500483f58c",
+    ".claude/hooks/osprey_approval.py": "sha256:d3b662cd1fcca19e0773ae9bb280162de6ed9cb4411d4408dc786c177647451d",
+    ".claude/agents/data-visualizer.md": "sha256:e41b3d3ec1eb3151d773b0b5c9bfc5a78a8e4a9ecc51b768f8738fe6ce4509dc",
+    ".claude/agents/logbook-search.md": "sha256:c560244a7075a683dce0a02a52b9f0a70671a917dbbb78a66461781441d449e1",
+    ".claude/agents/logbook-deep-research.md": "sha256:6f4c1508d8aed48123a50264720dc66695425c50f552fbd37ed87f3f799c3643"
+  },
+  "artifacts": {
+    "hooks": [
+      "hook-log",
+      "hook-config",
+      "error-guidance",
+      "memory-guard",
+      "notebook-update"
+    ],
+    "rules": [
+      "safety",
+      "error-handling",
+      "artifacts",
+      "timezone",
+      "python-execution",
+      "data-visualization"
+    ],
+    "skills": [
+      "diagnose",
+      "session-report"
+    ],
+    "agents": [
+      "data-visualizer"
+    ],
+    "output_styles": [
+      "control-operator"
+    ]
+  }
+}
