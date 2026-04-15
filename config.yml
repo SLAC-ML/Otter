@@ -34,6 +34,10 @@ api:
     stanford:
       api_key: ${STANFORD_API_KEY}
       base_url: https://aiapi-prod.stanford.edu/v1
+      models:
+        haiku: claude-3-haiku
+        sonnet: claude-4-sonnet
+        opus: claude-4-sonnet
     openai:
       api_key: ${OPENAI_API_KEY}
       base_url: https://api.openai.com/v1
@@ -505,8 +509,10 @@ claude_code:
   #   ask: []                 # Additional tools requiring human approval
   #   remove_deny:            # Remove tools from default deny list
   #     - Bash                # Example: allow Bash for trusted facility
+  # provider: stanford
+  # default_model: claude-haiku-4-5   # Options: haiku, sonnet, opus
   provider: stanford
-  default_model: claude-haiku-4-5   # Options: haiku, sonnet, opus
+  default_model: sonnet   # Options: haiku, sonnet, opus
   #
   # Override model IDs per tier (optional):
   # models:
