@@ -2,15 +2,16 @@
 # ============================================================
 # Otter -- ACR Launch Script
 # ============================================================
-# One-command startup for operators on ACR servers (lcls-srv01).
+# One-command startup for operators on ACR (lcls-srv01).
 #
-# Prerequisites:
-#   1. The Otter LiteLLM proxy must be running on s3df (iana):
-#      cd /sdf/group/mli/zhezhang/AgenticOpt/Otter
-#      ./services/litellm-proxy/start_proxy.sh --bg
+# Network model: Otter talks directly to the SLAC AI gateway
+# (https://ai-api.slac.stanford.edu/v1) via ACR's corporate HTTP
+# proxy (lcls-prod03:3128). No LiteLLM proxy, no SSH tunnel.
 #
-#   2. The AgenticOpt/ tree must be copied to this ACR server
-#      (see ACR_MANAGE.md for deployment instructions)
+# Prerequisite:
+#   1. The AgenticOpt/ tree must be deployed to this ACR server
+#      (see ACR_MANAGE.md). Run `./acr_manage.sh sync` from s3df
+#      to refresh code.
 #
 # Usage:
 #   ./launch_acr.sh
@@ -21,37 +22,21 @@ set -e
 # ---- Configuration ----
 ACR_ROOT="/home/physics/zhezhang/AgenticOpt"
 OTTER_ROOT="${ACR_ROOT}/Otter"
-TUNNEL_PORT=4001          # Otter-specific port (my-control-assistant uses 4000)
-IANA_HOST="iana"          # s3df host running the LiteLLM proxy
 
-# Badger archive lives natively on ACR — no mirror needed here
+# ---- SLAC API gateway via ACR corporate proxy ----
+export HTTPS_PROXY="http://lcls-prod03.slac.stanford.edu:3128"
+export HTTP_PROXY="http://lcls-prod03.slac.stanford.edu:3128"
+# Don't proxy localhost / LCLS control network
+export NO_PROXY="localhost,127.0.0.1,.slac.stanford.edu"
+
+# ---- Badger env vars for the MCP server ----
 export BADGER_ARCHIVE_ROOT="/home/physics/badger/archive"
+export BADGER_RESOURCES_ROOT="/home/physics/badger/resources"
+export BADGER_PLUGIN_ROOT="/home/physics/badger/resources/dev/plugins"
+export OTTER_EPICS_GATEWAY=""   # empty → direct CA on ACR
 export OTTER_ROOT
 
-# ---- Step 1: Check/establish SSH tunnel to LiteLLM proxy ----
-if ss -tln 2>/dev/null | grep -q ":${TUNNEL_PORT} "; then
-    echo "SSH tunnel already active on port ${TUNNEL_PORT}."
-else
-    echo "Setting up LLM tunnel to s3df (${IANA_HOST}) on port ${TUNNEL_PORT}..."
-
-    if command -v autossh &>/dev/null; then
-        autossh -f -N -L ${TUNNEL_PORT}:localhost:${TUNNEL_PORT} -J mcclogin ${IANA_HOST}
-    else
-        ssh -f -N -L ${TUNNEL_PORT}:localhost:${TUNNEL_PORT} -J mcclogin ${IANA_HOST}
-    fi
-
-    sleep 1
-
-    if ss -tln 2>/dev/null | grep -q ":${TUNNEL_PORT} "; then
-        echo "Tunnel established on port ${TUNNEL_PORT}."
-    else
-        echo "WARNING: Tunnel may not be active. LLM calls might fail."
-        echo "Set up manually with:"
-        echo "  ssh -f -N -L ${TUNNEL_PORT}:localhost:${TUNNEL_PORT} -J mcclogin ${IANA_HOST}"
-    fi
-fi
-
-# ---- Step 2: Activate environment ----
+# ---- Activate environment ----
 if [ -f "${ACR_ROOT}/.venv/bin/activate" ]; then
     source "${ACR_ROOT}/.venv/bin/activate"
 else
@@ -60,7 +45,7 @@ else
     exit 1
 fi
 
-# Load ACR environment variables
+# ---- Load ACR .env (for SLAC_API_KEY etc.) ----
 ENV_FILE="${OTTER_ROOT}/.env.acr"
 if [ -f "$ENV_FILE" ]; then
     set -a
@@ -70,9 +55,10 @@ else
     echo "WARNING: .env.acr not found at $ENV_FILE"
 fi
 
-# ---- Step 3: Launch agent ----
+# ---- Launch agent ----
 cd "${OTTER_ROOT}"
 echo "Launching Otter (ACR mode)..."
-echo "  Archive: ${BADGER_ARCHIVE_ROOT}"
-echo "  Proxy:   localhost:${TUNNEL_PORT}"
+echo "  Archive:   ${BADGER_ARCHIVE_ROOT}"
+echo "  Resources: ${BADGER_RESOURCES_ROOT}"
+echo "  LLM:       SLAC gateway via ${HTTPS_PROXY}"
 osprey chat --tui --config config.acr.yml

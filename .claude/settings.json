@@ -45,6 +45,11 @@
       "mcp__ariel__capabilities",
       "mcp__ariel__status",
       "mcp__ariel__filter_options",
+      "mcp__badger-archive__mcp__badger-archive__search_runs",
+      "mcp__badger-archive__mcp__badger-archive__extract_run_recipe",
+      "mcp__badger-archive__mcp__badger-archive__list_environments",
+      "mcp__badger-archive__mcp__badger-archive__load_environment_bounds",
+      "mcp__badger-archive__mcp__badger-archive__read_live_machine",
       "NotebookEdit(_agent_data/artifacts/**)",
       "Task(data-visualizer)"
     ],"deny": [
@@ -58,7 +63,8 @@
     "ask": [      "mcp__controls__channel_write",
       "mcp__python__execute",
       "mcp__workspace__setup_patch",
-      "mcp__ariel__entry_create"
+      "mcp__ariel__entry_create",
+      "mcp__badger-archive__mcp__badger-archive__save_routine_draft"
     ]
   },
   "hooks": {
@@ -193,6 +199,16 @@
       },
       {
         "matcher": "mcp__ariel__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/osprey_error_guidance.py\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__badger-archive__.*",
         "hooks": [
           {
             "type": "command",

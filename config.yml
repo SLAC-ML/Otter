@@ -38,6 +38,13 @@ api:
         haiku: claude-3-haiku
         sonnet: claude-4-sonnet
         opus: claude-4-sonnet
+    slac:
+      api_key: ${SLAC_API_KEY}
+      base_url: https://ai-api.slac.stanford.edu/v1
+      models:
+        haiku: "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+        sonnet: us.anthropic.claude-sonnet-4-6
+        opus: us.anthropic.claude-opus-4-6-v1
     openai:
       api_key: ${OPENAI_API_KEY}
       base_url: https://api.openai.com/v1
@@ -487,7 +494,27 @@ artifact_server:
 #   logbook-search, logbook-deep-research
 #
 claude_code:
-  # servers:                 # Override server settings
+  servers:
+    badger-archive:
+      command: "/sdf/group/mli/zhezhang/AgenticOpt/.venv/bin/python"
+      args: ["{project_root}/services/badger-archive-mcp/server.py"]
+      env:
+        BADGER_ARCHIVE_ROOT: "${BADGER_ARCHIVE_ROOT:-/sdf/group/mli/zhezhang/AgenticOpt/badger-archive}"
+        BADGER_RESOURCES_ROOT: "${BADGER_RESOURCES_ROOT:-/sdf/group/mli/zhezhang/AgenticOpt/badger-resources}"
+        BADGER_PLUGIN_ROOT: "${BADGER_PLUGIN_ROOT:-/sdf/group/mli/zhezhang/AgenticOpt/badger-resources/dev/plugins}"
+        OTTER_ROOT: "{project_root}"
+        OTTER_EPICS_GATEWAY: "${OTTER_EPICS_GATEWAY:-134.79.151.21:5065}"
+        PYTHONPATH: "{project_root}/services/badger-archive-mcp"
+      permissions:
+        allow:
+          - mcp__badger-archive__search_runs
+          - mcp__badger-archive__extract_run_recipe
+          - mcp__badger-archive__list_environments
+          - mcp__badger-archive__load_environment_bounds
+          - mcp__badger-archive__read_live_machine
+        ask:
+          - mcp__badger-archive__save_routine_draft
+  # servers:                 # Override server settings (example)
   #   my-server:             # Add a custom MCP server
   #     command: "node"
   #     args: ["my-server.js"]
@@ -511,7 +538,7 @@ claude_code:
   #     - Bash                # Example: allow Bash for trusted facility
   # provider: stanford
   # default_model: claude-haiku-4-5   # Options: haiku, sonnet, opus
-  provider: stanford
+  provider: slac
   default_model: sonnet   # Options: haiku, sonnet, opus
   #
   # Override model IDs per tier (optional):

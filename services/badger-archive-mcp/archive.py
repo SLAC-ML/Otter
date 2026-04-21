@@ -320,6 +320,102 @@ class BadgerArchiveDataSource:
             rows = rows[:limit]
         return rows
 
+    def search_runs(
+        self,
+        query: str | None = None,
+        time_range: dict[str, str] | None = None,
+        limit: int | None = 20,
+        beamline: str | None = None,
+        algorithm: str | None = None,
+        badger_environment: str | None = None,
+        objective: str | None = None,
+        sort_order: str = "newest_first",
+    ) -> list[dict[str, Any]]:
+        """list_runs + a free-text query (matches run_name / env / algorithm)."""
+        rows = self.list_runs(
+            time_range=time_range,
+            limit=None,
+            beamline=beamline,
+            algorithm=algorithm,
+            badger_environment=badger_environment,
+            objective=objective,
+            sort_order=sort_order,
+        )
+        if query:
+            q = query.lower()
+            rows = [
+                r for r in rows
+                if q in r.get("run_name", "").lower()
+                or q in r.get("badger_environment", "").lower()
+                or q in r.get("algorithm", "").lower()
+                or q in r.get("beamline", "").lower()
+            ]
+        if limit is not None:
+            rows = rows[:limit]
+        return [
+            {
+                "path": r["run_filename"],
+                "timestamp": r["timestamp"],
+                "beamline": r["beamline"],
+                "env": r["badger_environment"],
+                "algorithm": r["algorithm"],
+                "objectives": r["objectives"],
+                "num_evaluations": r["num_evaluations"],
+                "final_objective_values": r.get("final_objective_values"),
+            }
+            for r in rows
+        ]
+
+    def extract_recipe(self, rel_path: str) -> dict[str, Any]:
+        """
+        Return the parts of a run YAML that inform a NEW routine, without
+        the full eval `data` dict (variable columns can be huge).
+
+        Returned keys:
+            name, description, environment (name + params), generator,
+            vocs, initial_point_actions, additional_variables, formulas,
+            observable_formulas, vrange_limit_options, vrange_hard_limit,
+            badger_version, xopt_version, objective_trend
+        where `objective_trend` is the per-iteration values for objective
+        columns ONLY (not variables).
+        """
+        full_path = self.archive_root / rel_path
+        if not full_path.exists():
+            raise FileNotFoundError(f"Run file not found: {rel_path}")
+        with open(full_path) as f:
+            run_data = yaml.safe_load(f)
+
+        objective_dict = (run_data.get("vocs") or {}).get("objectives") or {}
+        data = run_data.get("data") or {}
+        objective_trend: dict[str, list[float | None]] = {}
+        for obj_name in objective_dict:
+            col = data.get(obj_name) or {}
+            n = len(col)
+            if n:
+                objective_trend[obj_name] = [col.get(str(i)) for i in range(n)]
+
+        return {
+            "name": run_data.get("name", "Unknown"),
+            "description": run_data.get("description", ""),
+            "environment": {
+                "name": (run_data.get("environment") or {}).get("name"),
+                "params": (run_data.get("environment") or {}).get("params") or {},
+            },
+            "generator": run_data.get("generator") or {},
+            "vocs": run_data.get("vocs") or {},
+            "initial_point_actions": run_data.get("initial_point_actions") or [],
+            "additional_variables": run_data.get("additional_variables") or [],
+            "formulas": run_data.get("formulas") or {},
+            "observable_formulas": run_data.get("observable_formulas") or {},
+            "vrange_limit_options": run_data.get("vrange_limit_options") or {},
+            "vrange_hard_limit": run_data.get("vrange_hard_limit") or {},
+            "relative_to_current": run_data.get("relative_to_current", True),
+            "badger_version": run_data.get("badger_version"),
+            "xopt_version": run_data.get("xopt_version"),
+            "num_evaluations": len(next(iter(data.values()), {})),
+            "objective_trend": objective_trend,
+        }
+
     def load_run(self, rel_path: str) -> dict[str, Any]:
         """Return full-fidelity run metadata (parse file, don't use index row)."""
         full_path = self.archive_root / rel_path

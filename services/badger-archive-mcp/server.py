@@ -1,34 +1,38 @@
 """
-Badger Archive MCP Server.
+Badger Archive MCP Server — lean 6-tool version.
 
-Exposes read-only queries over the Badger run archive plus one sandboxed
-write path (routine-draft output under `_agent_data/proposed_routines/`).
+Tools:
+    search_runs         — keyword + structured filter over archive index
+    extract_run_recipe  — VOCS, generator, env, objective trend (no full data)
+    list_environments   — walk the Badger resources mirror
+    load_environment_bounds — soft bounds + observable list from env file
+    read_live_machine   — current PV values + .DRVL/.DRVH via EPICS gateway
+    save_routine_draft  — validate via Badger Pydantic model, sandbox-save
 
 Env vars:
-    BADGER_ARCHIVE_ROOT — absolute path to the archive root
-    OTTER_ROOT          — project root; sandbox writes land under here
+    BADGER_ARCHIVE_ROOT   — archive root (mirrored from ACR)
+    BADGER_RESOURCES_ROOT — resources root (mirrored from ACR)
+    BADGER_PLUGIN_ROOT    — used by Badger factory (one facility)
+    OTTER_ROOT            — project root for sandbox writes
+    OTTER_EPICS_GATEWAY   — EPICS gateway address (empty → direct CA)
 """
 
 from __future__ import annotations
 
 import os
-from pathlib import Path
 from typing import Any
 
 from fastmcp import FastMCP
 
 from archive import BadgerArchiveDataSource
+from env_loader import list_environments as _list_environments
+from env_loader import load_environment_bounds as _load_environment_bounds
+from live_machine import read_live_machine as _read_live_machine
+from routine_io import save_routine_draft as _save_routine_draft
 
 ARCHIVE_ROOT = os.environ.get("BADGER_ARCHIVE_ROOT")
-OTTER_ROOT = os.environ.get("OTTER_ROOT")
-
 if not ARCHIVE_ROOT:
     raise RuntimeError("BADGER_ARCHIVE_ROOT environment variable is required")
-if not OTTER_ROOT:
-    raise RuntimeError("OTTER_ROOT environment variable is required")
-
-PROPOSED_DIR = Path(OTTER_ROOT) / "_agent_data" / "proposed_routines"
-PROPOSED_DIR.mkdir(parents=True, exist_ok=True)
 
 _archive: BadgerArchiveDataSource | None = None
 
@@ -43,119 +47,116 @@ def archive() -> BadgerArchiveDataSource:
 mcp = FastMCP("badger-archive")
 
 
-@mcp.tool()
-def health() -> dict[str, Any]:
-    """Return archive health + index size."""
-    a = archive()
-    return {
-        "ok": a.health_check(),
-        "archive_root": str(a.archive_root),
-        "total_runs": (a.index or {}).get("total_runs", 0),
-        "index_version": (a.index or {}).get("version"),
-    }
-
+# ── Tool 1: search_runs ──────────────────────────────────────────────
 
 @mcp.tool()
-def list_runs(
+def search_runs(
+    query: str | None = None,
     time_start: str | None = None,
     time_end: str | None = None,
     beamline: str | None = None,
     algorithm: str | None = None,
-    badger_environment: str | None = None,
+    env: str | None = None,
     objective: str | None = None,
     sort_order: str = "newest_first",
-    limit: int | None = 50,
+    limit: int = 20,
 ) -> list[dict[str, Any]]:
     """
-    Filter the archive index and return matching run metadata rows.
+    Search the Badger run archive. Combines a free-text keyword query
+    (matches run name, env, algorithm, beamline) with structured filters.
 
-    Args:
-        time_start: ISO timestamp — inclusive lower bound (e.g. "2025-12-01T00:00:00")
-        time_end: ISO timestamp — inclusive upper bound
-        beamline: directory-level facility name (e.g. "sc_sxr", "cu_hxr")
-        algorithm: Badger generator name (e.g. "expected_improvement", "neldermead")
-        badger_environment: environment name from run YAML (e.g. "lcls_ii")
-        objective: filter to runs that optimize this objective name
-        sort_order: "newest_first" (default) or "oldest_first"
-        limit: max rows returned (None = no limit). Default 50 keeps payloads small.
+    Returns lean rows: path, timestamp, beamline, env, algorithm,
+    objectives, num_evaluations, final_objective_values.
     """
     time_range = None
     if time_start or time_end:
         time_range = {"start": time_start, "end": time_end}
-    return archive().list_runs(
+    return archive().search_runs(
+        query=query,
         time_range=time_range,
+        limit=limit,
         beamline=beamline,
         algorithm=algorithm,
-        badger_environment=badger_environment,
+        badger_environment=env,
         objective=objective,
         sort_order=sort_order,
-        limit=limit,
     )
 
 
-@mcp.tool()
-def load_run(run_path: str) -> dict[str, Any]:
-    """
-    Parse the given run YAML and return full metadata (VOCS, evaluations,
-    environment/generator config).
-
-    Args:
-        run_path: archive-relative path, e.g.
-            "sc_sxr/2025/2025-12/2025-12-13/lcls_ii-2025-12-13-065058.yaml"
-    """
-    return archive().load_run(run_path)
-
+# ── Tool 2: extract_run_recipe ────────────────────────────────────────
 
 @mcp.tool()
-def summarise_runs(run_paths: list[str]) -> dict[str, Any]:
+def extract_run_recipe(run_path: str) -> dict[str, Any]:
     """
-    Aggregate statistics across a set of runs: counts, evaluations, algorithm
-    mix, environment mix, relative objective gain (final vs initial).
-    """
-    return archive().summarise_runs(run_paths)
+    Extract the 'recipe' from a historical run YAML: env config, generator
+    config, VOCS (variables/objectives/constraints), and the objective
+    trend (per-iteration objective values ONLY — NOT the full data dict).
 
+    Use this to learn from a past run when proposing a new routine.
+    """
+    return archive().extract_recipe(run_path)
+
+
+# ── Tool 3: list_environments ─────────────────────────────────────────
 
 @mcp.tool()
-def list_facets() -> dict[str, Any]:
-    """Return distinct values for the main filters (for UI autocomplete)."""
-    a = archive()
-    if not a.index:
-        return {"beamlines": [], "algorithms": [], "environments": [], "objectives": []}
-    beamlines, algorithms, environments, objectives = set(), set(), set(), set()
-    for r in a.index["runs"]:
-        beamlines.add(r["beamline"])
-        algorithms.add(r["algorithm"])
-        environments.add(r["badger_environment"])
-        for obj_dict in r["objectives"]:
-            objectives.update(obj_dict.keys())
-    return {
-        "beamlines": sorted(beamlines),
-        "algorithms": sorted(algorithms),
-        "environments": sorted(environments),
-        "objectives": sorted(objectives),
-    }
+def list_environments() -> list[dict[str, Any]]:
+    """
+    Walk the Badger resources mirror and list every environment plugin
+    found. Returns name, facility, file path, and first docstring line.
+    """
+    return _list_environments()
 
+
+# ── Tool 4: load_environment_bounds ───────────────────────────────────
 
 @mcp.tool()
-def write_routine_draft(filename: str, yaml_text: str) -> dict[str, Any]:
+def load_environment_bounds(
+    env_name: str, facility: str | None = None
+) -> dict[str, Any]:
     """
-    Write a proposed Badger routine YAML to the sandboxed output directory.
+    Load a Badger environment plugin and return its soft variable bounds
+    and observable names. Soft bounds (from the env file's `variables`
+    dict) are often MORE conservative than hardware limits (.DRVL/.DRVH).
 
-    ONLY writes under {OTTER_ROOT}/_agent_data/proposed_routines/. Any path
-    component containing "/" or ".." is rejected. Never writes to the
-    live archive.
-
-    Args:
-        filename: basename only (no directory separators), e.g. "my_routine.yaml"
-        yaml_text: full routine YAML as text
+    Returns:
+        { name, facility, knobs: { pv: [min, max] }, observables: [...] }
     """
-    if "/" in filename or "\\" in filename or ".." in filename:
-        return {"ok": False, "error": "filename must be a plain basename (no path)"}
-    if not filename.endswith(".yaml") and not filename.endswith(".yml"):
-        filename = f"{filename}.yaml"
-    dest = PROPOSED_DIR / filename
-    dest.write_text(yaml_text)
-    return {"ok": True, "path": str(dest), "bytes": dest.stat().st_size}
+    return _load_environment_bounds(env_name, facility)
+
+
+# ── Tool 5: read_live_machine ─────────────────────────────────────────
+
+@mcp.tool()
+def read_live_machine(pv_names: list[str]) -> dict[str, dict[str, Any]]:
+    """
+    Read current PV values and drive limits (.DRVL/.DRVH) from the
+    control system. Uses the EPICS gateway on S3DF or direct CA on ACR.
+
+    Falls back to mock values if the gateway is unreachable.
+
+    Returns per-PV: { value, drvl, drvh, units, ts, source: "live"|"mock" }
+    """
+    return _read_live_machine(pv_names)
+
+
+# ── Tool 6: save_routine_draft ────────────────────────────────────────
+
+@mcp.tool()
+def save_routine_draft(
+    routine_dict: dict[str, Any], filename: str | None = None
+) -> dict[str, Any]:
+    """
+    Validate a routine dict via Badger's Pydantic model and save it to
+    the sandboxed output dir (_agent_data/proposed_routines/).
+
+    The routine_dict should follow Badger's Routine schema (see the
+    extract_run_recipe output for example shapes).
+
+    Returns { ok: True, path, bytes } on success or
+            { ok: False, error: "..." } on validation failure.
+    """
+    return _save_routine_draft(routine_dict, filename)
 
 
 if __name__ == "__main__":

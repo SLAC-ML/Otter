@@ -1,2 +1,45 @@
 {"ts": "2026-04-15T22:00:01", "hook": "memory-guard", "tool": "Write", "status": "deny", "detail": "path=/sdf/group/mli/zhezhang/AgenticOpt/Otter/_agent_data/proposed_routines/proposed-sxr-fel-tuning-20260415.yaml"}
 {"ts": "2026-04-15T22:00:18", "hook": "memory-guard", "tool": "Write", "status": "allow"}
+{"ts": "2026-04-20T22:47:44", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-20T22:48:01", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-20T22:48:06", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-20T22:48:12", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-20T22:53:26", "hook": "error-guidance", "tool": "mcp__badger-archive__load_environment_bounds", "status": "no-error"}
+{"ts": "2026-04-20T22:53:44", "hook": "error-guidance", "tool": "mcp__badger-archive__read_live_machine", "status": "no-error"}
+{"ts": "2026-04-20T23:10:40", "hook": "memory-guard", "tool": "Write", "status": "deny", "detail": "path=/_agent_data/proposed_routines/sphere-optimization-2d.yaml"}
+{"ts": "2026-04-21T01:09:21", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T01:09:26", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T01:09:30", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T01:09:37", "hook": "error-guidance", "tool": "mcp__badger-archive__list_environments", "status": "no-error"}
+{"ts": "2026-04-21T01:09:43", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T01:09:46", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T01:09:52", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-21T01:09:58", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-21T01:10:03", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-21T01:10:20", "hook": "error-guidance", "tool": "mcp__badger-archive__load_environment_bounds", "status": "no-error"}
+{"ts": "2026-04-21T01:10:26", "hook": "error-guidance", "tool": "mcp__badger-archive__read_live_machine", "status": "no-error"}
+{"ts": "2026-04-21T10:07:06", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T10:07:12", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T10:07:20", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T10:07:28", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T10:07:43", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T10:11:48", "hook": "error-guidance", "tool": "mcp__badger-archive__list_environments", "status": "no-error"}
+{"ts": "2026-04-21T10:12:13", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T10:12:13", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T10:12:40", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-21T10:12:41", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-21T10:12:42", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-21T10:13:29", "hook": "error-guidance", "tool": "mcp__badger-archive__load_environment_bounds", "status": "no-error"}
+{"ts": "2026-04-21T10:13:36", "hook": "error-guidance", "tool": "mcp__badger-archive__read_live_machine", "status": "no-error"}
+{"ts": "2026-04-21T10:18:12", "hook": "approval", "tool": "mcp__python__execute", "status": "allow", "detail": "execute_selective_readonly"}
+{"ts": "2026-04-21T10:22:06", "hook": "error-guidance", "tool": "mcp__python__execute", "status": "no-error"}
+{"ts": "2026-04-21T10:22:19", "hook": "error-guidance", "tool": "mcp__badger-archive__save_routine_draft", "status": "no-error"}
+{"ts": "2026-04-21T10:22:50", "hook": "approval", "tool": "mcp__python__execute", "status": "allow", "detail": "execute_selective_readonly"}
+{"ts": "2026-04-21T10:22:53", "hook": "error-guidance", "tool": "mcp__python__execute", "status": "no-error"}
+{"ts": "2026-04-21T10:23:25", "hook": "approval", "tool": "mcp__python__execute", "status": "allow", "detail": "execute_selective_readonly"}
+{"ts": "2026-04-21T10:27:08", "hook": "error-guidance", "tool": "mcp__python__execute", "status": "no-error"}
+{"ts": "2026-04-21T10:28:23", "hook": "approval", "tool": "mcp__python__execute", "status": "allow", "detail": "execute_selective_readonly"}
+{"ts": "2026-04-21T10:32:08", "hook": "error-guidance", "tool": "mcp__python__execute", "status": "no-error"}
+{"ts": "2026-04-21T10:59:56", "hook": "approval", "tool": "mcp__python__execute", "status": "allow", "detail": "execute_selective_readonly"}
+{"ts": "2026-04-21T11:24:35", "hook": "error-guidance", "tool": "mcp__python__execute", "status": "no-error"}
+{"ts": "2026-04-21T11:24:49", "hook": "approval", "tool": "mcp__python__execute", "status": "allow", "detail": "execute_selective_readonly"}
