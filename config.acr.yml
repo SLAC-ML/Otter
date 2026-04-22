@@ -44,6 +44,11 @@ api:
       # (lcls-prod03.slac.stanford.edu:3128 — set in launch_acr.sh).
       api_key: ${SLAC_API_KEY}
       base_url: https://ai-api.slac.stanford.edu/v1
+      # NOTE: keep the translation proxy (don't set `api_protocol:
+      # anthropic`). SLAC's gateway sits in front of AWS Bedrock, whose
+      # Converse API rejects newer Anthropic-native params like
+      # `context_management` that Claude Code 2.x sends. Routing via
+      # the translation proxy (Anthropic → OpenAI) drops those params.
       models:
         haiku: "us.anthropic.claude-haiku-4-5-20251001-v1:0"
         sonnet: us.anthropic.claude-sonnet-4-6

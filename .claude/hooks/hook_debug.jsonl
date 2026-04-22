@@ -43,3 +43,18 @@
 {"ts": "2026-04-21T10:59:56", "hook": "approval", "tool": "mcp__python__execute", "status": "allow", "detail": "execute_selective_readonly"}
 {"ts": "2026-04-21T11:24:35", "hook": "error-guidance", "tool": "mcp__python__execute", "status": "no-error"}
 {"ts": "2026-04-21T11:24:49", "hook": "approval", "tool": "mcp__python__execute", "status": "allow", "detail": "execute_selective_readonly"}
+{"ts": "2026-04-21T21:36:26", "hook": "error-guidance", "tool": "mcp__workspace__data_list", "status": "no-error"}
+{"ts": "2026-04-21T21:36:32", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T21:36:32", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T21:36:38", "hook": "error-guidance", "tool": "mcp__ariel__keyword_search", "status": "no-error"}
+{"ts": "2026-04-21T21:36:38", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T21:36:38", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-04-21T21:36:43", "hook": "error-guidance", "tool": "mcp__ariel__keyword_search", "status": "no-error"}
+{"ts": "2026-04-21T21:36:44", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-21T21:36:45", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-21T21:36:45", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-04-21T21:36:48", "hook": "error-guidance", "tool": "mcp__ariel__keyword_search", "status": "no-error"}
+{"ts": "2026-04-21T21:36:54", "hook": "error-guidance", "tool": "mcp__ariel__keyword_search", "status": "no-error"}
+{"ts": "2026-04-21T21:37:03", "hook": "error-guidance", "tool": "mcp__ariel__status", "status": "no-error"}
+{"ts": "2026-04-21T21:38:22", "hook": "error-guidance", "tool": "mcp__workspace__create_interactive_plot", "status": "no-error"}
+{"ts": "2026-04-21T21:38:25", "hook": "error-guidance", "tool": "mcp__workspace__artifact_focus", "status": "no-error"}

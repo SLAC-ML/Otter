@@ -41,6 +41,14 @@ api:
     slac:
       api_key: ${SLAC_API_KEY}
       base_url: https://ai-api.slac.stanford.edu/v1
+      # NOTE: we deliberately do NOT set `api_protocol: anthropic` here.
+      # SLAC's gateway surface is Anthropic-shaped but the upstream is
+      # AWS Bedrock (Converse API), which rejects newer Anthropic-native
+      # parameters (e.g. `context_management`) that Claude Code 2.x
+      # sends. Letting osprey run its translation proxy converts every
+      # request to OpenAI format, which drops those params naturally.
+      # If SLAC later enables `drop_params: true` in their LiteLLM
+      # config, we can switch to native Anthropic and skip the proxy.
       models:
         haiku: "us.anthropic.claude-haiku-4-5-20251001-v1:0"
         sonnet: us.anthropic.claude-sonnet-4-6
@@ -272,7 +280,7 @@ machine_state:
 # CHANNEL FINDER CONFIGURATION
 # ============================================================
 # Natural language channel finding service configuration
-# Pipeline mode: 
+# Pipeline mode:
 
 channel_finder:
   # Active pipeline mode
@@ -539,7 +547,7 @@ claude_code:
   # provider: stanford
   # default_model: claude-haiku-4-5   # Options: haiku, sonnet, opus
   provider: slac
-  default_model: sonnet   # Options: haiku, sonnet, opus
+  default_model: opus   # Options: haiku, sonnet, opus
   #
   # Override model IDs per tier (optional):
   # models:
