@@ -10,6 +10,7 @@ is still operator-reviewable — validation is nice-to-have, not critical.
 from __future__ import annotations
 
 import copy
+import json
 import logging
 import os
 from datetime import datetime
@@ -85,7 +86,7 @@ def _shape_check(routine_dict: dict[str, Any]) -> str | None:
 
 
 def save_routine_draft(
-    routine_dict: dict[str, Any],
+    routine_dict: dict[str, Any] | str,
     filename: str | None = None,
 ) -> dict[str, Any]:
     """
@@ -96,6 +97,22 @@ def save_routine_draft(
     Returns { ok: True, path, bytes, validated: bool } on success or
             { ok: False, error: str }.
     """
+    # Some MCP clients JSON-encode nested-object parameters as strings
+    # when crossing the transport. Accept either shape.
+    if isinstance(routine_dict, str):
+        try:
+            routine_dict = json.loads(routine_dict)
+        except json.JSONDecodeError as exc:
+            return {
+                "ok": False,
+                "error": f"routine_dict arrived as a string and failed to parse as JSON: {exc}",
+            }
+    if not isinstance(routine_dict, dict):
+        return {
+            "ok": False,
+            "error": f"routine_dict must be a mapping, got {type(routine_dict).__name__}",
+        }
+
     # Filename sanitation
     if filename is None:
         filename = _default_filename(routine_dict)
