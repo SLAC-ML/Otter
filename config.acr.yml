@@ -546,7 +546,7 @@ claude_code:
   #   remove_deny:            # Remove tools from default deny list
   #     - Bash                # Example: allow Bash for trusted facility
   provider: slac
-  default_model: sonnet   # Options: haiku, sonnet, opus
+  default_model: opus   # Options: haiku, sonnet, opus
   #
   # Override model IDs per tier (optional):
   # models:

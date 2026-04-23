@@ -29,6 +29,7 @@ from env_loader import list_environments as _list_environments
 from env_loader import load_environment_bounds as _load_environment_bounds
 from live_machine import read_live_machine as _read_live_machine
 from routine_io import save_routine_draft as _save_routine_draft
+from routine_runner import run_routine as _run_routine
 
 ARCHIVE_ROOT = os.environ.get("BADGER_ARCHIVE_ROOT")
 if not ARCHIVE_ROOT:
@@ -138,6 +139,45 @@ def read_live_machine(pv_names: list[str]) -> dict[str, dict[str, Any]]:
     Returns per-PV: { value, drvl, drvh, units, ts, source: "live"|"mock" }
     """
     return _read_live_machine(pv_names)
+
+
+# ── Tool 6: save_routine_draft ────────────────────────────────────────
+
+# ── Tool 7: run_routine ───────────────────────────────────────────────
+
+@mcp.tool()
+def run_routine(
+    routine_path: str,
+    headless: bool = False,
+    auto_run: bool = True,
+) -> dict[str, Any]:
+    """
+    Launch `badger run <routine_path>` as a detached subprocess. The
+    optimization runs independently of the MCP server — this tool
+    returns immediately with the PID and log path.
+
+    Args:
+        routine_path: path to a routine YAML file. Must be under either
+            ${OTTER_ROOT}/_agent_data/proposed_routines/ (Otter-drafted
+            routines) or ${BADGER_ARCHIVE_ROOT}/ (re-run a historical
+            routine). Arbitrary paths are rejected.
+        headless: False (default) launches Badger's Qt GUI so the user
+            sees live convergence plots (requires X forwarding or a
+            local display). True streams evaluation data to the log
+            file with no GUI.
+        auto_run: True (default) starts optimization immediately. False
+            makes Badger prompt "Press Y to start" — not useful from an
+            agent context; keep True unless you want the user to hit
+            Enter in the Badger GUI manually.
+
+    Returns on success: { ok: True, pid, log_path, command, mode }
+    Returns on sandbox rejection: { ok: False, error: str }
+
+    This tool triggers real optimization runs that write to live
+    control-system PVs. The caller (user via the agent) must
+    explicitly approve the routine before invoking it.
+    """
+    return _run_routine(routine_path, headless=headless, auto_run=auto_run)
 
 
 # ── Tool 6: save_routine_draft ────────────────────────────────────────

@@ -27,6 +27,11 @@ Look for 2–5 runs that match the target environment, objective, or algorithm.
 - If still empty, tell the user which filters returned no matches and ask
   for guidance — do not proceed without reference runs.
 
+**Do NOT delegate to `logbook-search`, `logbook-deep-research`, or any
+ARIEL-backed agent.** On ACR, e-logs and wikis aren't reachable from Otter
+— those subagents time out. The `search_runs` MCP tool (over the Badger
+archive) is the only evidence source for this skill.
+
 ## Step 2 — Extract recipes
 
 For each candidate run, call `extract_run_recipe(run_path)`.
@@ -80,34 +85,73 @@ Present a per-knob table: `[knob, current, env_soft, hw_hard, proposed_range]`.
 that proposed ranges are based on env-file bounds only — recommend the
 operator verify them before running.
 
-## Step 5 — Compose and confirm
+## Step 5 — Compose, confirm, save
 
-Assemble the routine dict matching Badger's Routine schema:
+Assemble the routine dict matching Badger's Routine schema. **Key shape
+rule**: `environment` takes a nested `params: {...}` dict, but xopt
+Generators do NOT — all generator fields go at the top level. A common
+mistake is mirroring `environment.params` for the generator and getting
+a Pydantic `extra_forbidden` error.
 
 ```yaml
 name: <descriptive name>
 description: <one-line purpose>
+
 environment:
   name: <env_name>
-  params: { ... }      # from the reference run
-generator:
-  name: <algorithm>
-  params: { ... }      # hyperparameters from step 3
+  params: { ... }               # env-specific params ARE nested here
+
+generator:                      # xopt generator fields flat at top level
+  name: expected_improvement    # no `params:` wrapper
+  n_candidates: 1
+  n_monte_carlo_samples: 128
+  # other generator-specific fields at this level
+
 vocs:
   variables:
-    <pv>: [min, max]   # proposed ranges from step 4c
+    <pv>: [min, max]            # proposed ranges from step 4c
   objectives:
-    <obj>: MINIMIZE     # or MAXIMIZE
+    <obj>: MINIMIZE             # or MAXIMIZE
   constraints: { ... }
+
 initial_points: { ... }
 initial_point_actions: [...]
 tags: [otter-proposed]
 ```
 
+If `save_routine_draft` returns a Pydantic `extra_forbidden` error
+mentioning `params`, you likely nested generator fields under
+`generator.params`. The tool will auto-flatten that and retry, but it's
+cleaner to emit the right shape first.
+
 Present a short summary (env, knobs, objective, generator, initial points,
 proposed ranges) and **ask the user for approval** before saving.
 
 On approval, call `save_routine_draft(routine_dict)`. Report the saved path.
+
+## Step 6 — Offer to run (optional)
+
+After the draft is saved, ask the user whether they want to run it now.
+If yes, call `run_routine(<saved_path>)` — default mode launches the
+Badger Qt GUI (the user sees live convergence plots beside the terminal)
+and `--auto-run` starts optimization immediately.
+
+- If the user wants to monitor progress via a convergence UI: use the
+  default `headless=False`.
+- If the user wants the evaluation stream in the terminal / log instead:
+  use `headless=True`. The log file is still produced under
+  `_agent_data/runs/`.
+- To re-run a routine from a past archive file (not a freshly-proposed
+  one), pass the archive-relative path; the tool accepts paths under
+  `${BADGER_ARCHIVE_ROOT}/` in addition to the proposed-routines dir.
+
+`run_routine` returns `{pid, log_path, mode}` immediately — the
+optimization runs as a detached process. Report the PID and log path to
+the user so they can tail the log or `kill <pid>` if needed.
+
+**Important**: `run_routine` triggers real optimization runs that write
+to live control-system PVs. NEVER call it without the user's explicit
+go-ahead after they've reviewed the proposed knobs and ranges in Step 5.
 
 ---
 
@@ -125,3 +169,7 @@ On approval, call `save_routine_draft(routine_dict)`. Report the saved path.
 - **NEVER** set `control_system.type: epics` or other live-hardware
   settings in the routine. The draft is for operator review, not
   autonomous execution.
+- **NEVER** call `run_routine` without the user's explicit approval
+  at Step 5. A saved draft is not an authorization to run.
+- **NEVER** call `logbook-search` / `logbook-deep-research` / ARIEL
+  tools from this skill. On ACR those services aren't reachable.

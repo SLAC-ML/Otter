@@ -9,6 +9,7 @@ is still operator-reviewable — validation is nice-to-have, not critical.
 
 from __future__ import annotations
 
+import copy
 import logging
 import os
 from datetime import datetime
@@ -40,6 +41,33 @@ def _default_filename(routine_dict: dict[str, Any]) -> str:
     env_name = (routine_dict.get("environment") or {}).get("name", "routine")
     ts = datetime.now().strftime("%Y-%m-%d-%H%M%S")
     return f"{env_name}-{ts}.yaml"
+
+
+def _flatten_nested_params(d: dict[str, Any], keys: list[str]) -> tuple[dict, list[str]]:
+    """
+    Common LLM mistake: putting xopt Generator fields inside a nested
+    `params` dict (mirroring `environment.params`). xopt Generators
+    take their fields at the top level and reject `params` as extra.
+
+    For each key in `keys`, if d[key] is a dict with a nested `params`
+    dict, lift those params up into d[key]. Returns (fixed_dict, notes).
+    """
+    fixed = dict(d)
+    notes: list[str] = []
+    for key in keys:
+        sub = fixed.get(key)
+        if not isinstance(sub, dict):
+            continue
+        params = sub.get("params")
+        if not isinstance(params, dict):
+            continue
+        new_sub = {k: v for k, v in sub.items() if k != "params"}
+        for k, v in params.items():
+            if k not in new_sub:
+                new_sub[k] = v
+        fixed[key] = new_sub
+        notes.append(f"flattened {key}.params into {key} (removed 1 level of nesting)")
+    return fixed, notes
 
 
 def _shape_check(routine_dict: dict[str, Any]) -> str | None:
@@ -76,26 +104,64 @@ def save_routine_draft(
     if not filename.endswith((".yaml", ".yml")):
         filename = f"{filename}.yaml"
 
+    dest = PROPOSED_DIR / filename
     validated = False
-    serialized: dict[str, Any] = routine_dict
+    auto_fixes: list[str] = []
 
     if _Routine is not None:
+        routine = None
+        first_exc: Exception | None = None
+        # Badger's Routine model_validator(mode="before") mutates the input
+        # dict (pops `name` while instantiating the generator/env). Always
+        # deep-copy before each validate call so retries see a fresh dict.
         try:
-            routine = _Routine.model_validate(routine_dict)
-            serialized = routine.model_dump(exclude_none=True)
+            routine = _Routine.model_validate(copy.deepcopy(routine_dict))
+        except Exception as exc:
+            first_exc = exc
+            # Try common auto-fixes (e.g. generator.params → generator.*)
+            fixed, notes = _flatten_nested_params(routine_dict, ["generator"])
+            if fixed != routine_dict:
+                try:
+                    routine = _Routine.model_validate(copy.deepcopy(fixed))
+                    routine_dict = fixed
+                    auto_fixes.extend(notes)
+                except Exception:
+                    pass
+        if routine is None:
+            hint = (
+                " — hint: xopt Generators take their config fields at the "
+                "top level of `generator`, NOT under `generator.params`. "
+                "Example: `generator: {name: expected_improvement, "
+                "n_candidates: 1, n_monte_carlo_samples: 128}`."
+            )
+            return {
+                "ok": False,
+                "error": f"Routine validation failed: {first_exc}{hint}",
+            }
+        try:
+            # xopt's .dump() (inherited) handles torch tensors, DataFrames,
+            # custom Pydantic serializers — the full Badger-compatible path.
+            routine.dump(str(dest))
             validated = True
         except Exception as exc:
-            return {"ok": False, "error": f"Routine validation failed: {exc}"}
+            logger.warning("routine.dump() failed (%s); falling back to raw yaml", exc)
+            dest.write_text(
+                yaml.safe_dump(routine_dict, default_flow_style=False, sort_keys=False)
+            )
     else:
         err = _shape_check(routine_dict)
         if err:
             return {"ok": False, "error": f"Routine shape check failed: {err}"}
+        dest.write_text(
+            yaml.safe_dump(routine_dict, default_flow_style=False, sort_keys=False)
+        )
 
-    dest = PROPOSED_DIR / filename
-    dest.write_text(yaml.safe_dump(serialized, default_flow_style=False, sort_keys=False))
-    return {
+    result = {
         "ok": True,
         "path": str(dest),
         "bytes": dest.stat().st_size,
         "validated": validated,
     }
+    if auto_fixes:
+        result["auto_fixes"] = auto_fixes
+    return result
