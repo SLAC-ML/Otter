@@ -13,11 +13,15 @@ import copy
 import json
 import logging
 import os
+import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from env_loader import find_facility_config
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +128,50 @@ def save_routine_draft(
     dest = PROPOSED_DIR / filename
     validated = False
     auto_fixes: list[str] = []
+    facility_used: str | None = None
+
+    # Detect facility from env name; if the routine's env lives in a
+    # different facility than our MCP server's BADGER_PLUGIN_ROOT,
+    # subprocess-validate with that facility's config.yaml so Badger's
+    # factory can find the env plugin.
+    env_name = (routine_dict.get("environment") or {}).get("name")
+    facility_info = find_facility_config(env_name) if env_name else None
+
+    if facility_info is not None and _Routine is not None:
+        facility_name, _ = facility_info
+        # Common auto-fix before shipping to the subprocess (leniency
+        # parity with the in-process path).
+        payload_dict, notes = _flatten_nested_params(routine_dict, ["generator"])
+        auto_fixes.extend(notes)
+
+        helper = Path(__file__).parent / "validate_and_dump.py"
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(helper), facility_name, str(dest)],
+                input=json.dumps(payload_dict),
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+        except Exception as exc:
+            return {"ok": False, "error": f"subprocess validator failed to launch: {exc}"}
+
+        if proc.returncode == 0:
+            return {
+                "ok": True,
+                "path": str(dest),
+                "bytes": dest.stat().st_size,
+                "validated": True,
+                "facility": facility_name,
+                **({"auto_fixes": auto_fixes} if auto_fixes else {}),
+            }
+        return {
+            "ok": False,
+            "error": (
+                f"Routine validation failed (facility={facility_name}): "
+                f"{proc.stderr.strip() or proc.stdout.strip()}"
+            ),
+        }
 
     if _Routine is not None:
         routine = None

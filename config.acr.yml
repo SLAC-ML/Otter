@@ -389,6 +389,13 @@ file_paths:
 # ARIEL references providers by name (e.g., "ollama", "cborg").
 
 ariel:
+  # ACR has no PostgreSQL. Disable the ARIEL web server (which would
+  # otherwise auto-launch during `osprey claude chat` and flood the TUI
+  # with "connection refused on :5432" warnings). The ARIEL MCP server
+  # is also disabled under claude_code.servers below.
+  web:
+    auto_launch: false
+
   database:
     uri: postgresql://ariel:ariel@localhost:5432/ariel
 
@@ -503,6 +510,11 @@ artifact_server:
 #
 claude_code:
   servers:
+    # Disable ARIEL on ACR — we have no PostgreSQL on this host and the
+    # propose-routine skill explicitly skips logbook-* subagents, so the
+    # ariel MCP server only produces connection-refused warnings in the TUI.
+    ariel:
+      enabled: false
     badger-archive:
       command: "/home/physics/zhezhang/AgenticOpt/.venv/bin/python"
       args: ["{project_root}/services/badger-archive-mcp/server.py"]

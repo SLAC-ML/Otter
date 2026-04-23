@@ -129,7 +129,7 @@ def load_environment_bounds(
 # ── Tool 5: read_live_machine ─────────────────────────────────────────
 
 @mcp.tool()
-def read_live_machine(pv_names: list[str]) -> dict[str, dict[str, Any]]:
+def read_live_machine(pv_names: list[str] | str) -> dict[str, dict[str, Any]]:
     """
     Read current PV values and drive limits (.DRVL/.DRVH) from the
     control system. Uses the EPICS gateway on S3DF or direct CA on ACR.
@@ -138,6 +138,17 @@ def read_live_machine(pv_names: list[str]) -> dict[str, dict[str, Any]]:
 
     Returns per-PV: { value, drvl, drvh, units, ts, source: "live"|"mock" }
     """
+    # Some MCP clients JSON-encode list args as strings. Accept either.
+    import json
+    if isinstance(pv_names, str):
+        try:
+            parsed = json.loads(pv_names)
+            if isinstance(parsed, list):
+                pv_names = parsed
+            else:
+                pv_names = [pv_names]  # treat as a single PV name
+        except json.JSONDecodeError:
+            pv_names = [pv_names]
     return _read_live_machine(pv_names)
 
 
@@ -184,7 +195,7 @@ def run_routine(
 
 @mcp.tool()
 def save_routine_draft(
-    routine_dict: dict[str, Any], filename: str | None = None
+    routine_dict: dict[str, Any] | str, filename: str | None = None
 ) -> dict[str, Any]:
     """
     Validate a routine dict via Badger's Pydantic model and save it to

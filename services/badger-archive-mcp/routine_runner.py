@@ -25,6 +25,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import yaml
+
+from env_loader import find_facility_config
+
 OTTER_ROOT = Path(os.environ.get("OTTER_ROOT", ".")).resolve()
 PROPOSED_DIR = (OTTER_ROOT / "_agent_data" / "proposed_routines").resolve()
 RUNS_LOG_DIR = (OTTER_ROOT / "_agent_data" / "runs").resolve()
@@ -93,8 +97,27 @@ def run_routine(
     if badger_bin is None:
         return {"ok": False, "error": "badger CLI not found on PATH"}
 
+    # Load the env name from the routine YAML to pick the right
+    # facility config (each facility has its own plugin root).
+    facility_used: str | None = None
+    facility_cfg: str | None = None
+    try:
+        with open(path) as f:
+            routine_data = yaml.safe_load(f) or {}
+        env_name = (routine_data.get("environment") or {}).get("name")
+        if env_name:
+            info = find_facility_config(env_name)
+            if info is not None:
+                facility_used, facility_cfg = info
+    except Exception:
+        pass  # best-effort; badger will error out if env isn't findable
+
     mode = "headless" if headless else "gui"
-    cmd = [badger_bin, "run", str(path)]
+    cmd = [badger_bin]
+    if facility_cfg:
+        # -cf must come BEFORE the subcommand (global flag)
+        cmd.extend(["-cf", facility_cfg])
+    cmd.extend(["run", str(path)])
     if headless:
         cmd.append("--headless")
     if auto_run:
@@ -124,4 +147,5 @@ def run_routine(
         "log_path": str(log_path),
         "command": cmd,
         "mode": mode,
+        "facility": facility_used,
     }

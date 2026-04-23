@@ -92,6 +92,29 @@ def _find_env_dir(env_name: str, facility: str | None = None) -> Path | None:
     return None
 
 
+def find_facility_config(env_name: str) -> tuple[str, str] | None:
+    """
+    Locate the Badger facility config.yaml that owns `env_name`.
+
+    Returns (facility_name, config_yaml_path) or None if no facility
+    has both the env plugin AND a config.yaml file.
+
+    Badger convention: each facility dir under resources/ has
+      - plugins/environments/<env>/__init__.py
+      - config.yaml   (with BADGER_PLUGIN_ROOT = <this facility>/plugins)
+    Pointing Badger at the right config.yaml via `-cf` (CLI) or
+    `init_settings(path)` (Python) makes the env discoverable.
+    """
+    env_dir = _find_env_dir(env_name)
+    if env_dir is None:
+        return None
+    facility_dir = env_dir.parent.parent.parent
+    config = facility_dir / "config.yaml"
+    if not config.is_file():
+        return None
+    return facility_dir.name, str(config)
+
+
 def _import_env_module(env_dir: Path):
     """Import the env's __init__.py as a uniquely-named module."""
     facility = env_dir.parent.parent.parent.name

@@ -68,10 +68,21 @@ Present your reasoning to the user before moving on.
     bounds** — these are the conservative limits that operators set in the
     Badger environment plugin.
 
-4b. Call `read_live_machine(knob_pv_names)` to get:
-    - **Current values** — the machine's state right now
-    - **Hardware drive limits** (.DRVL / .DRVH) — the hardware hard bounds
-    - **source** — "live" (real EPICS read) or "mock" (gateway unreachable)
+4b. Call `read_live_machine(knob_pv_names)` to get per PV:
+    - **`value`** — current machine state (float, or null on complete error)
+    - **`drvl` / `drvh`** — hardware drive limits (.DRVL / .DRVH)
+    - **`source`** — `"live"` (real EPICS read succeeded), `"mock"`
+       (synthetic fallback — gateway unreachable or broadcast failed),
+       or `"error"` (couldn't read at all)
+
+    **Always check the `source` field to decide trust.** Do NOT guess
+    from the values themselves — real PV values can look uniform
+    (e.g. many magnets at the same setpoint) or "too clean" for
+    perfectly legitimate reasons. `source: "live"` means the value
+    came from a real `caget` — treat it as authoritative. `source:
+    "mock"` means the value was fabricated within soft bounds (or
+    random in [-10, 10] when bounds were empty) — surface that to the
+    user and fall back to relative-to-current mode in the routine.
 
 4c. Reconcile bounds for each knob:
     - `routine_min = max(env_soft_min, hardware_drvl)`
@@ -163,7 +174,16 @@ go-ahead after they've reviewed the proposed knobs and ranges in Step 5.
   If the read returns mock data, surface that clearly — let the user
   decide whether to proceed.
 - **NEVER** bypass `save_routine_draft` — it validates via Badger's
-  Pydantic model and sandbox-writes.
+  Pydantic model and sandbox-writes. The `Write` / `Edit` tools are
+  blocked outside the Claude Code memory dir on purpose; using them
+  for routine YAMLs WILL fail and should not even be attempted.
+- **If `save_routine_draft` returns `{ok: false, error: ...}`**, show
+  the full `error` text to the user verbatim. Do NOT re-interpret it
+  or claim a "transport issue" — the error comes from Badger's Pydantic
+  validator and is precise about which field is wrong. Adjust the
+  routine dict to match what the error describes, then retry. The
+  tool auto-flattens `generator.params` once; other field shape
+  mistakes require a real fix in the dict you pass.
 - **NEVER** fabricate knob PV names that weren't in the reference runs
   or the environment definition.
 - **NEVER** set `control_system.type: epics` or other live-hardware
