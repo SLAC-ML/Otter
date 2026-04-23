@@ -165,18 +165,16 @@ hooks:
 # Switch modes by changing 'type' field
 
 control_system:
-  # Control system type - determines which runtime connector to use
-  # Note: Pattern detection is control-system-agnostic (same for all types)
-  # Options:
-  #   - mock: Development mode (accepts any channel names, no hardware)
-  #   - epics: Production EPICS control system
-  type: mock  # <-- Change to 'epics' for production
+  # ACR: real EPICS Channel Access. Writes stay HARD-BLOCKED via
+  # writes_enabled=false so the `controls` MCP server can never
+  # initiate a PV write (even if the agent asked). Badger-driven
+  # optimization writes go through a separate code path
+  # (`run_routine` → `badger run`) that applies its own approval.
+  type: epics
 
-  # Write Access Control - Master safety switch for hardware control
-  # This is OPERATOR-LEVEL authorization (always hard-stops if false)
-  writes_enabled: true  # Tutorial default: enabled for mock connector
-                        # For production: carefully review hardware implications before enabling
-                        # If disabled, ALL writes are blocked (non-configurable hard error)
+  # Master safety switch. MUST remain false on ACR. When false, the
+  # framework's channel_write capability is non-configurable-hard-error.
+  writes_enabled: false
 
   # Runtime Channel Limits Checking
   limits_checking:
@@ -232,37 +230,31 @@ control_system:
     # Mock connector uses sensible defaults (no configuration needed)
     # Advanced users can configure: response_delay_ms, noise_level
 
-    # EPICS connector (production mode)
+    # EPICS connector on ACR.
+    # Do NOT set `gateways.read_only` here: the osprey EPICS connector
+    # would overwrite EPICS_CA_ADDR_LIST with a single address:port,
+    # clobbering ACR's shell-configured 5-gateway list (each with its
+    # own port). Leaving this block empty lets the connector fall
+    # through without touching env vars, so caget uses ACR's real
+    # LCLS gateway list that the launch shell already exports.
     epics:
       timeout: 5.0
-      gateways:
-        read_only:
-          address: cagw-alsdmz.als.lbl.gov
-          port: 5064
-          # use_name_server: Set to true for SSH tunnels (uses EPICS_CA_NAME_SERVERS)
-          #                 Set to false for direct gateway (uses EPICS_CA_ADDR_LIST)
-          #                 Defaults to false. Can be overridden via environment variable.
-          use_name_server: false
-        write_access:
-          address: cagw-alsdmz.als.lbl.gov
-          port: 5084
-          use_name_server: false
 
 # Archiver Configuration
 archiver:
-  # Archiver type determines which connector to use
-  # Options:
-  #   - mock_archiver: Development mode (generates synthetic data)
-  #   - epics_archiver: EPICS Archiver Appliance
-  type: mock_archiver  # <-- Change to 'epics_archiver' for production
+  # ACR: the EPICS Archiver Appliance.
+  type: epics_archiver
 
   # Mock archiver uses sensible defaults (no configuration needed)
   # Advanced users can configure: sample_rate_hz, noise_level
 
   # EPICS Archiver Appliance (production mode)
   epics_archiver:
-    url: https://archiver.als.lbl.gov:8443
-    timeout: 60              # Timeout for archiver requests in seconds
+    # LCLS EPICS Archiver Appliance (from /sdf/group/mli/zhezhang/Agentic/meme).
+    # The osprey connector appends /retrieval/data/getData.json itself,
+    # so pass only the base URL. Reachable from ACR directly (no proxy).
+    url: http://lcls-archapp.slac.stanford.edu
+    timeout: 60
 
 # Migration from tutorial to production:
 # 1. Change control_system.type from 'mock' to 'epics'
