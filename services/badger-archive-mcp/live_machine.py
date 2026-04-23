@@ -27,15 +27,18 @@ def _try_caproto_read(
     """Attempt a real EPICS read via caproto. Raises on failure."""
     from caproto.threading.client import Context
 
-    addr_list: str | None = None
-    auto_addr = "YES"
+    # Policy:
+    #   - OTTER_EPICS_GATEWAY set to a non-empty value (typical on S3DF):
+    #     override EPICS_CA_ADDR_LIST to use that single gateway, and
+    #     force EPICS_CA_AUTO_ADDR_LIST=NO so caproto doesn't also
+    #     broadcast.
+    #   - OTTER_EPICS_GATEWAY empty or unset (typical on ACR): LEAVE
+    #     EPICS_CA_ADDR_LIST / EPICS_CA_AUTO_ADDR_LIST alone. ACR shells
+    #     preconfigure a list of control-network gateways that caproto
+    #     must honor — overwriting them breaks real reads.
     if GATEWAY:
-        addr_list = GATEWAY
-        auto_addr = "NO"
-
-    os.environ["EPICS_CA_AUTO_ADDR_LIST"] = auto_addr
-    if addr_list:
-        os.environ["EPICS_CA_ADDR_LIST"] = addr_list
+        os.environ["EPICS_CA_ADDR_LIST"] = GATEWAY
+        os.environ["EPICS_CA_AUTO_ADDR_LIST"] = "NO"
 
     ctx = Context()
     results: dict[str, dict[str, Any]] = {}

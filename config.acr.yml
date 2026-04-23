@@ -513,6 +513,12 @@ claude_code:
         BADGER_PLUGIN_ROOT: "${BADGER_PLUGIN_ROOT:-/home/physics/badger/resources/dev/plugins}"
         OTTER_ROOT: "{project_root}"
         OTTER_EPICS_GATEWAY: "${OTTER_EPICS_GATEWAY:-}"   # empty → direct CA on ACR
+        # Propagate ACR's preconfigured EPICS gateway list into the MCP
+        # subprocess env (defense against MCP spawners that don't inherit
+        # parent env). The shell that launches osprey claude chat on ACR
+        # has these set to the six control-network gateways.
+        EPICS_CA_ADDR_LIST: "${EPICS_CA_ADDR_LIST:-}"
+        EPICS_CA_AUTO_ADDR_LIST: "${EPICS_CA_AUTO_ADDR_LIST:-NO}"
         PYTHONPATH: "{project_root}/services/badger-archive-mcp"
       permissions:
         allow:
