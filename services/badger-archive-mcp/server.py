@@ -154,6 +154,28 @@ def read_live_machine(pv_names: list[str] | str) -> dict[str, dict[str, Any]]:
 
 # ── Tool 6: save_routine_draft ────────────────────────────────────────
 
+# ── Tool: refresh_archive ─────────────────────────────────────────────
+
+@mcp.tool()
+def refresh_archive(force: bool = True) -> dict[str, Any]:
+    """
+    Re-scan the Badger archive on disk and pick up any new (or deleted)
+    runs since the last refresh.
+
+    `search_runs` already refreshes opportunistically (throttled to
+    once per 10 seconds), so normally you do NOT need to call this.
+    Call it explicitly when you want a forced, immediate refresh —
+    e.g. right after `run_routine` completes and you expect the new
+    run YAML to be indexable.
+
+    Args:
+        force: if True (default), bypass the auto-throttle.
+
+    Returns { scanned, new, removed } counts, or { skipped: reason }.
+    """
+    return archive().refresh(force=force)
+
+
 # ── Tool 7: run_routine ───────────────────────────────────────────────
 
 @mcp.tool()

@@ -160,6 +160,12 @@ and `--auto-run` starts optimization immediately.
 optimization runs as a detached process. Report the PID and log path to
 the user so they can tail the log or `kill <pid>` if needed.
 
+Once the user confirms the run has finished (or you want to inspect its
+archive YAML), call `refresh_archive()` to force-index the new run file
+so it shows up in subsequent `search_runs` queries. `search_runs` does
+an auto-throttled refresh on its own, but after a fresh run you may
+want the immediate, forced version.
+
 **Important**: `run_routine` triggers real optimization runs that write
 to live control-system PVs. NEVER call it without the user's explicit
 go-ahead after they've reviewed the proposed knobs and ranges in Step 5.

@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
@@ -26,6 +27,10 @@ logger = logging.getLogger(__name__)
 
 INDEX_VERSION = "2.0"
 INDEX_FILENAME = ".otter_index.json"
+
+# Auto-refresh throttle: skip auto-refresh if last one ran this recently.
+# Explicit refresh_archive(force=True) ignores this.
+AUTO_REFRESH_MIN_INTERVAL_SEC = 10.0
 
 
 def extract_timestamp_from_filename(filename: str) -> datetime | None:
@@ -57,6 +62,7 @@ class BadgerArchiveDataSource:
             raise NotADirectoryError(f"Badger archive root is not a directory: {archive_root}")
 
         self.index: dict[str, Any] | None = None
+        self._last_refresh_ts: float = 0.0
         if use_cache:
             self.index = self._load_cache()
         if self.index is None:
@@ -64,6 +70,7 @@ class BadgerArchiveDataSource:
             self.index = self._build_index(progress_callback=progress_callback)
             if use_cache:
                 self._save_cache(self.index)
+        self._last_refresh_ts = time.monotonic()
 
     def health_check(self) -> bool:
         try:
@@ -98,15 +105,8 @@ class BadgerArchiveDataSource:
             logger.error("Failed to load cache: %s", exc)
             return None
 
-    def _build_index(
-        self, progress_callback: Callable[[int, int, str], None] | None = None
-    ) -> dict[str, Any]:
-        index: dict[str, Any] = {
-            "version": INDEX_VERSION,
-            "created_at": datetime.now().isoformat(),
-            "runs": [],
-        }
-
+    def _walk_yaml_files(self) -> list[Path]:
+        """Enumerate every run YAML under the archive root."""
         all_files: list[Path] = []
         for beamline_dir in self.archive_root.iterdir():
             if not beamline_dir.is_dir() or beamline_dir.name.startswith("."):
@@ -116,6 +116,18 @@ class BadgerArchiveDataSource:
                 for filename in files:
                     if filename.endswith(".yaml") and not filename.startswith("."):
                         all_files.append(Path(root) / filename)
+        return all_files
+
+    def _build_index(
+        self, progress_callback: Callable[[int, int, str], None] | None = None
+    ) -> dict[str, Any]:
+        index: dict[str, Any] = {
+            "version": INDEX_VERSION,
+            "created_at": datetime.now().isoformat(),
+            "runs": [],
+        }
+
+        all_files = self._walk_yaml_files()
 
         total = len(all_files)
         if progress_callback:
@@ -282,6 +294,65 @@ class BadgerArchiveDataSource:
         out["final_evaluation"] = evals[-1] if evals else None
         return out
 
+    # ---- Incremental refresh ----
+
+    def refresh(self, force: bool = False) -> dict[str, Any]:
+        """
+        Scan the archive for new/removed runs and update the in-memory
+        index. Cheap enough to call on every search when throttled —
+        walking the dir tree and diffing against the existing index is
+        sub-second for ~1k runs; only new files are parsed.
+
+        Args:
+            force: if False (default), skip if called within
+                AUTO_REFRESH_MIN_INTERVAL_SEC of the last refresh.
+
+        Returns: {scanned, new, removed, skipped?}
+        """
+        if not self.index:
+            return {"scanned": 0, "new": 0, "removed": 0, "skipped": "no_index"}
+
+        now = time.monotonic()
+        if not force and (now - self._last_refresh_ts) < AUTO_REFRESH_MIN_INTERVAL_SEC:
+            return {"scanned": 0, "new": 0, "removed": 0, "skipped": "throttled"}
+        self._last_refresh_ts = now
+
+        on_disk = {
+            str(p.relative_to(self.archive_root)) for p in self._walk_yaml_files()
+        }
+        existing = {r["run_filename"] for r in self.index["runs"]}
+
+        new_paths = on_disk - existing
+        removed_paths = existing - on_disk
+
+        added = 0
+        for rel in new_paths:
+            try:
+                metadata = self._parse_run_file(rel)
+                self.index["runs"].append(
+                    self._metadata_to_index_row(rel, metadata)
+                )
+                added += 1
+            except Exception as exc:
+                logger.warning("refresh: failed to index %s: %s", rel, exc)
+
+        if removed_paths:
+            self.index["runs"] = [
+                r for r in self.index["runs"]
+                if r["run_filename"] not in removed_paths
+            ]
+
+        if added or removed_paths:
+            self.index["runs"].sort(key=lambda r: r["timestamp"], reverse=True)
+            self.index["total_runs"] = len(self.index["runs"])
+            self._save_cache(self.index)
+
+        return {
+            "scanned": len(on_disk),
+            "new": added,
+            "removed": len(removed_paths),
+        }
+
     # ---- Query API (used by MCP tools) ----
 
     def list_runs(
@@ -332,6 +403,13 @@ class BadgerArchiveDataSource:
         sort_order: str = "newest_first",
     ) -> list[dict[str, Any]]:
         """list_runs + a free-text query (matches run_name / env / algorithm)."""
+        # Opportunistic incremental refresh — throttled, so each query
+        # is still sub-ms on a stable archive and picks up newly-saved
+        # runs without a server restart.
+        try:
+            self.refresh(force=False)
+        except Exception as exc:
+            logger.warning("search_runs: refresh skipped (%s)", exc)
         rows = self.list_runs(
             time_range=time_range,
             limit=None,
