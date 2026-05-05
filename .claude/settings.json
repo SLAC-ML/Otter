@@ -36,6 +36,8 @@
       "mcp__workspace__lattice_set_param",
       "mcp__workspace__lattice_refresh",
       "mcp__workspace__lattice_set_baseline",
+      "mcp__workspace__list_panels",
+      "mcp__workspace__switch_panel",
       "mcp__ariel__keyword_search",
       "mcp__ariel__semantic_search",
       "mcp__ariel__sql_query",
