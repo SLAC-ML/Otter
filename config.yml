@@ -508,14 +508,16 @@ artifact_server:
 claude_code:
   servers:
     badger-archive:
-      command: "/sdf/group/mli/zhezhang/AgenticOpt/.venv/bin/python"
+      command: "{project_root}/.venv/bin/python"
       args: ["{project_root}/services/badger-archive-mcp/server.py"]
       env:
-        BADGER_ARCHIVE_ROOT: "${BADGER_ARCHIVE_ROOT:-/sdf/group/mli/zhezhang/AgenticOpt/badger-archive}"
-        BADGER_RESOURCES_ROOT: "${BADGER_RESOURCES_ROOT:-/sdf/group/mli/zhezhang/AgenticOpt/badger-resources}"
-        BADGER_PLUGIN_ROOT: "${BADGER_PLUGIN_ROOT:-/sdf/group/mli/zhezhang/AgenticOpt/badger-resources/dev/plugins}"
+        BADGER_ARCHIVE_ROOT: "${BADGER_ARCHIVE_ROOT:-/Users/zhezhang/Desktop/Otter/data/archive}"
+        BADGER_RESOURCES_ROOT: "${BADGER_RESOURCES_ROOT:-/Users/zhezhang/Projects/Badger-Resources}"
+        BADGER_PLUGIN_ROOT: "${BADGER_PLUGIN_ROOT:-/Users/zhezhang/Projects/Badger-Resources/dev/plugins}"
         OTTER_ROOT: "{project_root}"
-        OTTER_EPICS_GATEWAY: "${OTTER_EPICS_GATEWAY:-134.79.151.21:5065}"
+        # Empty gateway → live_machine.py skips EPICS env override and falls
+        # back to mock values when caproto can't reach a live machine.
+        OTTER_EPICS_GATEWAY: "${OTTER_EPICS_GATEWAY:-}"
         PYTHONPATH: "{project_root}/services/badger-archive-mcp"
       permissions:
         allow:

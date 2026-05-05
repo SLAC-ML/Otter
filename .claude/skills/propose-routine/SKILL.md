@@ -28,9 +28,8 @@ Look for 2–5 runs that match the target environment, objective, or algorithm.
   for guidance — do not proceed without reference runs.
 
 **Do NOT delegate to `logbook-search`, `logbook-deep-research`, or any
-ARIEL-backed agent.** On ACR, e-logs and wikis aren't reachable from Otter
-— those subagents time out. The `search_runs` MCP tool (over the Badger
-archive) is the only evidence source for this skill.
+ARIEL-backed agent.** This skill is grounded in the Badger run archive,
+not e-logs or wikis — `search_runs` is the only evidence source.
 
 ## Step 2 — Extract recipes
 
@@ -63,6 +62,12 @@ Using Claude's own reasoning (no tool calls needed here):
 Present your reasoning to the user before moving on.
 
 ## Step 4 — Examine the live machine
+
+> **Analytical / test environments** (e.g. `sphere`, `sphere_2d`): variables
+> are mathematical placeholders (`x0`, `x1`, …) — they are NOT EPICS PVs.
+> `read_live_machine` will fall back to `source: "mock"`. This is expected;
+> proceed using env-file soft bounds. You may skip step 4b for these envs.
+> Real-machine envs continue with the full procedure below.
 
 4a. Call `load_environment_bounds(env_name)` to get the env-file **soft
     bounds** — these are the conservative limits that operators set in the
@@ -166,9 +171,11 @@ so it shows up in subsequent `search_runs` queries. `search_runs` does
 an auto-throttled refresh on its own, but after a fresh run you may
 want the immediate, forced version.
 
-**Important**: `run_routine` triggers real optimization runs that write
-to live control-system PVs. NEVER call it without the user's explicit
-go-ahead after they've reviewed the proposed knobs and ranges in Step 5.
+**Important**: `run_routine` launches a real optimization. For
+analytical envs (sphere etc.) this is harmless — it iterates a math
+function. For real-machine envs it writes to live PVs. Either way,
+NEVER call it without the user's explicit go-ahead after they've
+reviewed the proposed knobs and ranges in Step 5.
 
 ---
 
@@ -176,9 +183,11 @@ go-ahead after they've reviewed the proposed knobs and ranges in Step 5.
 
 - **NEVER** load the full eval `data` dict — use `extract_run_recipe`
   which returns only the objective trend columns.
-- **NEVER** propose a routine without a live machine read (step 4).
-  If the read returns mock data, surface that clearly — let the user
-  decide whether to proceed.
+- **NEVER** propose a routine without examining bounds (step 4a).
+  For real-machine envs, also do step 4b (live machine read); if it
+  returns mock data, surface that clearly. Analytical envs (sphere etc.)
+  are exempt from 4b — note in the summary that variables are
+  synthetic, not PVs.
 - **NEVER** bypass `save_routine_draft` — it validates via Badger's
   Pydantic model and sandbox-writes. The `Write` / `Edit` tools are
   blocked outside the Claude Code memory dir on purpose; using them
@@ -198,4 +207,4 @@ go-ahead after they've reviewed the proposed knobs and ranges in Step 5.
 - **NEVER** call `run_routine` without the user's explicit approval
   at Step 5. A saved draft is not an authorization to run.
 - **NEVER** call `logbook-search` / `logbook-deep-research` / ARIEL
-  tools from this skill. On ACR those services aren't reachable.
+  tools from this skill — evidence comes from the Badger archive only.

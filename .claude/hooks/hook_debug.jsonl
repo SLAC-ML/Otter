@@ -58,3 +58,13 @@
 {"ts": "2026-04-21T21:37:03", "hook": "error-guidance", "tool": "mcp__ariel__status", "status": "no-error"}
 {"ts": "2026-04-21T21:38:22", "hook": "error-guidance", "tool": "mcp__workspace__create_interactive_plot", "status": "no-error"}
 {"ts": "2026-04-21T21:38:25", "hook": "error-guidance", "tool": "mcp__workspace__artifact_focus", "status": "no-error"}
+{"ts": "2026-05-05T12:43:50", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-05-05T12:44:02", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-05-05T12:44:03", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-05-05T12:44:03", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-05-05T12:44:16", "hook": "error-guidance", "tool": "mcp__badger-archive__list_environments", "status": "no-error"}
+{"ts": "2026-05-05T12:44:19", "hook": "error-guidance", "tool": "mcp__badger-archive__load_environment_bounds", "status": "no-error"}
+{"ts": "2026-05-05T12:45:23", "hook": "error-guidance", "tool": "mcp__badger-archive__save_routine_draft", "status": "no-error"}
+{"ts": "2026-05-05T12:45:31", "hook": "error-guidance", "tool": "mcp__badger-archive__run_routine", "status": "no-error"}
+{"ts": "2026-05-05T12:46:56", "hook": "error-guidance", "tool": "mcp__badger-archive__save_routine_draft", "status": "no-error"}
+{"ts": "2026-05-05T12:55:54", "hook": "error-guidance", "tool": "mcp__badger-archive__run_routine", "status": "no-error"}
