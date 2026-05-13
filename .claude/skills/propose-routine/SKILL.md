@@ -99,10 +99,14 @@ operator verify them before running.
 ## Step 5 — Compose, confirm, save
 
 Assemble the routine dict matching Badger's Routine schema. **Key shape
-rule**: `environment` takes a nested `params: {...}` dict, but xopt
-Generators do NOT — all generator fields go at the top level. A common
-mistake is mirroring `environment.params` for the generator and getting
-a Pydantic `extra_forbidden` error.
+rules**:
+- `environment` takes a nested `params: {...}` dict, but xopt Generators
+  do NOT — all generator fields go at the top level. A common mistake
+  is mirroring `environment.params` for the generator and getting a
+  Pydantic `extra_forbidden` error.
+- **`vocs.constraints` values are 2-element lists**, not dicts or
+  strings: `<name>: [COMPARATOR, threshold]`. See the "Adding
+  constraints" section below for the exact wiring.
 
 ```yaml
 name: <descriptive name>
@@ -134,6 +138,92 @@ If `save_routine_draft` returns a Pydantic `extra_forbidden` error
 mentioning `params`, you likely nested generator fields under
 `generator.params`. The tool will auto-flatten that and retry, but it's
 cleaner to emit the right shape first.
+
+### Adding constraints (e.g., beam loss for HXR/SXR FEL tuning)
+
+Constraints in Badger use this exact shape:
+
+```yaml
+vocs:
+  constraints:
+    <constraint_name>:
+      - LESS_THAN          # comparator: LESS_THAN or GREATER_THAN
+      - 100.0              # threshold (float or int)
+```
+
+The constraint *name* is one of two things — pick the right one or the
+run will fail at instantiation:
+
+**Pattern A — observable name (RECOMMENDED for beam loss).** The
+environment plugin declares an observable (e.g. `lcls_ii` declares
+`"beam_loss"` in its class `observables` list) and computes it inside
+`get_observables()`. The env reads a specific PV controlled by an
+env-level *parameter* (e.g. `loss_pv` for `lcls_ii`). To use it:
+
+```yaml
+environment:
+  name: lcls_ii
+  params:
+    loss_pv: "LBLM:SPS:870:BS:I0_LOSS"   # site-specific beam-loss PV
+    # other env params (method, event_code, etc.) as needed
+
+vocs:
+  variables:
+    QUAD:LTUH:440:BCTRL: [-7.4, -7.1]
+  objectives:
+    hxr_pulse_intensity_p80: MAXIMIZE
+  constraints:
+    beam_loss:                # ← the OBSERVABLE name, not the PV
+      - LESS_THAN
+      - 100.0
+
+# Mirrors `vocs.constraints` keys. Required by Badger's loader; usually
+# empty `formula` + empty `variable_mapping` when the constraint is just
+# an observable reference (no math).
+constraint_formulas:
+  beam_loss:
+    formula: ""
+    variable_mapping: {}
+
+# Optional but important: names listed here cause the run to be aborted
+# (not just penalized) on violation. Use for safety-critical constraints.
+critical_constraint_names:
+  - beam_loss
+```
+
+**Pattern B — raw PV name.** If you want to constrain a PV the env
+doesn't expose as an observable, put the PV name directly in
+`vocs.constraints`. Badger reads it via the interface. Still mirror
+the key in `constraint_formulas` with empty values.
+
+```yaml
+vocs:
+  constraints:
+    BLEN:HTR:350:0:RAW:
+      - GREATER_THAN
+      - 1900.0
+constraint_formulas:
+  BLEN:HTR:350:0:RAW:
+    formula: ""
+    variable_mapping: {}
+```
+
+**Resolution rules**:
+1. If the constraint name matches an entry in the env's class-level
+   `observables` list (check via `load_environment_bounds(env)`'s
+   `observables` field), use **Pattern A** and set the relevant env
+   param (e.g., `loss_pv`) in `environment.params`.
+2. Otherwise treat it as a raw PV (**Pattern B**).
+3. **Do NOT** put the raw beam-loss PV (e.g. `LBLM:SPS:870:BS:I0_LOSS`)
+   directly under `vocs.constraints` for an `lcls_ii` env — that mixes
+   the two patterns. Instead, put the PV in `environment.params.loss_pv`
+   and reference the observable name `beam_loss` in `vocs.constraints`.
+
+**To find the correct env param name** for a given observable
+(e.g. which param controls `beam_loss`), grep the env's `__init__.py`.
+For `lcls_ii` the answer is `loss_pv`; for other envs and other
+observables (orbit, charge, BSA channel), the param name varies.
+When in doubt, ask the user before guessing.
 
 Present a short summary (env, knobs, objective, generator, initial points,
 proposed ranges) and **ask the user for approval** before saving.
