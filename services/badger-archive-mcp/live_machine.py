@@ -14,33 +14,54 @@ from __future__ import annotations
 import logging
 import os
 import random
+import threading
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
 GATEWAY = os.environ.get("OTTER_EPICS_GATEWAY", "134.79.151.21:5065")
 
+# A single caproto Context for the lifetime of the MCP server process.
+# caproto's Context spawns CA broadcaster + repeater threads + sockets;
+# creating a fresh one per read_live_machine call leaks them and
+# eventually hangs the server (file-descriptor exhaustion / thread
+# pile-up). Reusing a single Context is the documented pattern.
+_CONTEXT: Any = None
+_CONTEXT_LOCK = threading.Lock()
+
+
+def _get_context():
+    """Return the singleton caproto Context, creating it on first use.
+
+    Env vars EPICS_CA_ADDR_LIST / EPICS_CA_AUTO_ADDR_LIST must be set
+    BEFORE Context() is constructed; subsequent changes are ignored.
+    """
+    global _CONTEXT
+    if _CONTEXT is not None:
+        return _CONTEXT
+    with _CONTEXT_LOCK:
+        if _CONTEXT is not None:
+            return _CONTEXT
+        # On S3DF (gateway set), override the env vars before init.
+        # On ACR (gateway empty), leave ACR's shell-configured
+        # EPICS_CA_ADDR_LIST alone — overwriting it breaks real reads.
+        if GATEWAY:
+            os.environ["EPICS_CA_ADDR_LIST"] = GATEWAY
+            os.environ["EPICS_CA_AUTO_ADDR_LIST"] = "NO"
+        from caproto.threading.client import Context
+        _CONTEXT = Context()
+        logger.info(
+            "caproto Context initialized (EPICS_CA_ADDR_LIST=%r)",
+            os.environ.get("EPICS_CA_ADDR_LIST"),
+        )
+        return _CONTEXT
+
 
 def _try_caproto_read(
     pv_names: list[str], timeout: float = 5.0
 ) -> dict[str, dict[str, Any]]:
     """Attempt a real EPICS read via caproto. Raises on failure."""
-    from caproto.threading.client import Context
-
-    # Policy:
-    #   - OTTER_EPICS_GATEWAY set to a non-empty value (typical on S3DF):
-    #     override EPICS_CA_ADDR_LIST to use that single gateway, and
-    #     force EPICS_CA_AUTO_ADDR_LIST=NO so caproto doesn't also
-    #     broadcast.
-    #   - OTTER_EPICS_GATEWAY empty or unset (typical on ACR): LEAVE
-    #     EPICS_CA_ADDR_LIST / EPICS_CA_AUTO_ADDR_LIST alone. ACR shells
-    #     preconfigure a list of control-network gateways that caproto
-    #     must honor — overwriting them breaks real reads.
-    if GATEWAY:
-        os.environ["EPICS_CA_ADDR_LIST"] = GATEWAY
-        os.environ["EPICS_CA_AUTO_ADDR_LIST"] = "NO"
-
-    ctx = Context()
+    ctx = _get_context()
     results: dict[str, dict[str, Any]] = {}
 
     # Read values

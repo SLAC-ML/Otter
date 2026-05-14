@@ -31,6 +31,17 @@ from live_machine import read_live_machine as _read_live_machine
 from routine_io import save_routine_draft as _save_routine_draft
 from routine_runner import run_routine as _run_routine
 
+# Auto-tune campaign primitives
+from auto_tune import (
+    start_campaign as _start_campaign,
+    run_routine_live as _run_routine_live,
+    control_run as _control_run,
+    poll_run as _poll_run,
+    get_best_point as _get_best_point,
+    check_knob_boundaries as _check_knob_boundaries,
+    rank_knobs_by_impact as _rank_knobs_by_impact,
+)
+
 ARCHIVE_ROOT = os.environ.get("BADGER_ARCHIVE_ROOT")
 if not ARCHIVE_ROOT:
     raise RuntimeError("BADGER_ARCHIVE_ROOT environment variable is required")
@@ -230,6 +241,140 @@ def save_routine_draft(
             { ok: False, error: "..." } on validation failure.
     """
     return _save_routine_draft(routine_dict, filename)
+
+
+# ── Auto-tune campaign tools ──────────────────────────────────────────
+
+@mcp.tool()
+def start_campaign(
+    objective: str,
+    total_budget: int = 200,
+    stage_budget: int = 50,
+    target_objective: float | None = None,
+    notes: str = "",
+) -> dict[str, Any]:
+    """
+    Initialize a new auto-tune campaign workspace under
+    `${OTTER_ROOT}/_agent_data/auto_tune/<campaign_id>/`. Returns the
+    campaign's meta dict including `campaign_id` — pass that ID to all
+    subsequent campaign tools.
+
+    Budgets are in *evaluations* (Badger optimization steps), not wall-
+    clock. `stage_budget` caps a single stage (one knob subset, possibly
+    spread across multiple rounds with widened ranges).
+    """
+    return _start_campaign(
+        objective=objective,
+        total_budget=total_budget,
+        stage_budget=stage_budget,
+        target_objective=target_objective,
+        notes=notes,
+    )
+
+
+@mcp.tool()
+def run_routine_live(routine_path: str, campaign_id: str) -> dict[str, Any]:
+    """
+    Launch (or update) the Badger GUI for the given campaign.
+
+    Round 1: copies the routine into the campaign's current.yaml and
+    spawns `badger run --gui --auto-run --watch-routine current.yaml`.
+    Round 2+: overwrites current.yaml — the GUI's file watcher detects
+    the change, stops the previous routine, and starts the new one in
+    the SAME window. No new GUI process.
+
+    Returns { ok, campaign_id, current_routine, live_log, pid,
+              spawned_now, round_index }.
+
+    The agent then polls `poll_run(campaign_id)` to watch evaluations
+    stream into the live JSONL log.
+    """
+    return _run_routine_live(routine_path=routine_path, campaign_id=campaign_id)
+
+
+@mcp.tool()
+def poll_run(campaign_id: str, since_iter: int = 0) -> dict[str, Any]:
+    """
+    Return new evaluations since `since_iter` plus a summary of the
+    Badger process status.
+
+    Returns {ok, status: "running"|"stopped"|"idle", n_total, new_rows,
+            best, evals_since_best}. Each evaluation row carries the
+    knob values, objectives, constraints, observables, timestamp, and
+    `is_optimal` flag emitted by Badger.
+
+    Use `evals_since_best` to drive convergence decisions; `is_optimal`
+    flips True only when a new best is found.
+    """
+    return _poll_run(campaign_id=campaign_id, since_iter=since_iter)
+
+
+@mcp.tool()
+def control_run(campaign_id: str, action: str = "stop") -> dict[str, Any]:
+    """
+    Send a control signal to the campaign's Badger process.
+
+    v1 supports `action="stop"` only — sends SIGTERM to the Badger GUI
+    process, which triggers a graceful shutdown of the optimization
+    subprocess (auto-archive runs).
+    """
+    return _control_run(campaign_id=campaign_id, action=action)
+
+
+@mcp.tool()
+def get_best_point(campaign_id: str) -> dict[str, Any]:
+    """
+    Return the best evaluation seen in the campaign's live log:
+    { vars: {pv: value}, objectives: {name: value}, iteration, timestamp,
+      is_optimal }. Use this to seed `initial_points` in the next
+    round's routine.
+    """
+    return _get_best_point(campaign_id=campaign_id)
+
+
+@mcp.tool()
+def check_knob_boundaries(
+    campaign_id: str, tolerance: float = 0.05
+) -> dict[str, Any]:
+    """
+    For each variable in the campaign's current routine, report whether
+    the best value sits within `tolerance × (hi - lo)` of either bound.
+
+    Returns {any_at_boundary, knobs: [{pv, best, lo, hi, at_low, at_high,
+            suggested_range}]}. `suggested_range` is centered on the
+    best value with the same width — use it as a starting point for the
+    next round's variable range when a knob hit its boundary.
+    """
+    return _check_knob_boundaries(campaign_id=campaign_id, tolerance=tolerance)
+
+
+@mcp.tool()
+def rank_knobs_by_impact(
+    objective: str,
+    beamline: str | None = None,
+    env: str | None = None,
+    top_k: int = 20,
+) -> dict[str, Any]:
+    """
+    Mine the archive index for the historical impact of each knob on
+    the given objective. Returns the top_k knobs ordered by impact
+    score, each with the median (lo, hi) range seen historically.
+
+    Score (v1, intentionally simple): for each past run targeting this
+    objective, the absolute initial-to-final objective gain is
+    attributed equally across all variables that run tuned. Aggregated
+    across runs. Knobs that show up often in high-gain runs win.
+
+    Use the returned ordering to plan which knob subsets to tune in
+    sequence in an auto-tune campaign.
+    """
+    return _rank_knobs_by_impact(
+        archive=archive(),
+        objective=objective,
+        beamline=beamline,
+        env=env,
+        top_k=top_k,
+    )
 
 
 if __name__ == "__main__":
