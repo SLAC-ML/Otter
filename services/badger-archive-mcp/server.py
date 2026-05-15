@@ -312,11 +312,19 @@ def poll_run(campaign_id: str, since_iter: int = 0) -> dict[str, Any]:
 @mcp.tool()
 def control_run(campaign_id: str, action: str = "stop") -> dict[str, Any]:
     """
-    Send a control signal to the campaign's Badger process.
+    Control the campaign's Badger GUI process.
 
-    v1 supports `action="stop"` only — sends SIGTERM to the Badger GUI
-    process, which triggers a graceful shutdown of the optimization
-    subprocess (auto-archive runs).
+    action="stop"  (DEFAULT, use between rounds)
+        Graceful stop of the current optimization run. The GUI window
+        STAYS OPEN and its UI flips to "Stopped" so the user can see
+        the final state of the round. The next `run_routine_live` call
+        will swap a new routine into the SAME window.
+
+    action="close"  (use at end-of-campaign, or to abandon)
+        SIGTERM the Badger GUI process; the window closes. The agent
+        normally only calls this when the campaign is done.
+
+    Returns { ok, status, pid, ...}.
     """
     return _control_run(campaign_id=campaign_id, action=action)
 
@@ -378,4 +386,8 @@ def rank_knobs_by_impact(
 
 
 if __name__ == "__main__":
-    mcp.run()
+    # show_banner=False — Claude Code 2.1.140+ is strict about non-JSON
+    # output on stdio (MCP transport). FastMCP's default startup banner
+    # gets printed to stdout, which breaks JSON-RPC parsing and causes
+    # Claude Code to silently drop the server.
+    mcp.run(show_banner=False)

@@ -156,10 +156,16 @@ def run_routine_live(
     if not badger_bin:
         return {"ok": False, "error": "badger CLI not found on PATH"}
 
+    stop_sentinel = d / "stop.flag"
     cmd = [badger_bin]
     if facility_cfg:
         cmd.extend(["-cf", facility_cfg])
-    cmd.extend(["run", str(current), "--gui", "--watch-routine", str(current)])
+    cmd.extend([
+        "run", str(current),
+        "--gui",
+        "--watch-routine", str(current),
+        "--watch-stop", str(stop_sentinel),
+    ])
     if auto_run:
         cmd.append("--auto-run")
 
@@ -236,22 +242,78 @@ def _read_handle(campaign_id: str) -> dict[str, Any] | None:
 
 
 def control_run(campaign_id: str, action: str = "stop") -> dict[str, Any]:
-    """Send SIGTERM (action='stop') to the campaign's Badger process."""
-    if action != "stop":
-        return {"ok": False, "error": f"unsupported action: {action} (v1: 'stop' only)"}
+    """
+    Control the campaign's Badger GUI process.
+
+    Actions:
+      "stop"  (default) — graceful stop of the current optimization
+                          run; the GUI WINDOW STAYS OPEN. Writes a
+                          sentinel file the GUI watches; the GUI emits
+                          its internal stop signal (same as clicking
+                          the Stop button) so the run_monitor reaches
+                          its normal `finished` flow and the UI updates
+                          to "Stopped". Use this between rounds — the
+                          window is then ready for `run_routine_live`
+                          to swap in the next routine.
+      "close"           — SIGTERM the GUI process; window closes.
+                          Use at end-of-campaign or to abandon.
+    """
+    d = _campaign_dir(campaign_id)
+    if not d.is_dir():
+        return {"ok": False, "error": f"campaign not found: {campaign_id}"}
     handle = _read_handle(campaign_id)
     if not handle:
         return {"ok": False, "error": f"no handle for campaign {campaign_id}"}
     pid = handle.get("pid")
     if not pid:
         return {"ok": False, "error": "handle missing pid"}
-    if not _pid_alive(pid):
-        return {"ok": True, "status": "already_stopped", "pid": pid}
-    try:
-        os.kill(pid, signal.SIGTERM)
-    except Exception as exc:
-        return {"ok": False, "error": f"SIGTERM failed: {exc}"}
-    return {"ok": True, "status": "sigterm_sent", "pid": pid}
+
+    if action == "stop":
+        if not _pid_alive(pid):
+            return {"ok": True, "status": "gui_already_gone", "pid": pid}
+        sentinel = d / "stop.flag"
+        try:
+            sentinel.write_text(str(datetime.now()))
+        except Exception as exc:
+            return {"ok": False, "error": f"failed to write stop sentinel: {exc}"}
+
+        # Block briefly until the GUI consumes the sentinel (deletes it).
+        # Returning immediately would let the agent overwrite current.yaml
+        # for the next round before the previous run has finished shutting
+        # down, racing the GUI's reload path with stale routine_runner
+        # state. 10 s is more than enough — the GUI processes the sentinel
+        # in <100 ms; the rest is the subprocess archiving its run.
+        consumed = False
+        for _ in range(100):
+            if not sentinel.is_file():
+                consumed = True
+                break
+            time.sleep(0.1)
+        # Even after the sentinel is gone, give the run_monitor a brief
+        # moment to finalize (archive + signals propagation).
+        if consumed:
+            time.sleep(0.5)
+
+        return {
+            "ok": True,
+            "status": "stopped" if consumed else "stop_signaled_timeout",
+            "pid": pid,
+            "sentinel_consumed": consumed,
+        }
+
+    if action == "close":
+        if not _pid_alive(pid):
+            return {"ok": True, "status": "already_closed", "pid": pid}
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except Exception as exc:
+            return {"ok": False, "error": f"SIGTERM failed: {exc}"}
+        return {"ok": True, "status": "sigterm_sent", "pid": pid}
+
+    return {
+        "ok": False,
+        "error": f"unsupported action: {action} (use 'stop' or 'close')",
+    }
 
 
 # ── Live polling ──────────────────────────────────────────────────────

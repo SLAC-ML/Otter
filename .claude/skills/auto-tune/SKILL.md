@@ -74,6 +74,21 @@ seed_point = None  (round 1 has no previous best)
 
 ##### 3a. Build the routine
 
+**Before constructing the routine dict, you MUST have these inputs:**
+
+- The best-performing historical routine's recipe — call
+  `extract_run_recipe(<top archive run path>)`. This gives you the env
+  name + env params (incl. site-specific values like `loss_pv` for
+  `lcls_ii`), the generator config, and the constraint shape that
+  actually worked.
+- The env's observable + soft-bound info — call
+  `load_environment_bounds(env_name)`. This tells you which constraint
+  names are observable-backed (Pattern A) vs. raw-PV-only (Pattern B).
+
+NEVER invent env param values (`loss_pv`, `event_code`, ...) — always
+copy them from the historical recipe. NEVER invent observable names
+not in `load_environment_bounds(...)["observables"]`.
+
 - **Variables**: this stage's knob subset. Range:
   - Round 1: from `load_environment_bounds(env)` (env soft bounds) ∩
     `read_live_machine` (DRVL/DRVH) ∩ rank_knobs' suggested_range —
@@ -86,8 +101,67 @@ seed_point = None  (round 1 has no previous best)
   ensures the optimizer never regresses from the previous best.
 - **Generator**: copy from the most successful historical run (use
   `extract_run_recipe(<top archive run path>)`'s `generator` field).
-- **Constraints**: copy from the same historical recipe (see the
-  `propose-routine` skill's "Adding constraints" section for shape).
+- **Constraints**: copy from the same historical recipe. **Read this
+  inline section carefully — getting constraints wrong is the #1 cause
+  of "constraint XXX is not in the list" Badger errors.**
+
+  **Constraint shape**: `vocs.constraints[<name>] = [COMPARATOR, threshold]` —
+  a 2-element LIST (not a dict, not a string). Comparator is
+  `LESS_THAN` or `GREATER_THAN`.
+
+  **Constraint NAME resolution** — two patterns, pick the right one:
+
+  *Pattern A (RECOMMENDED for `beam_loss`):* the name is an **observable**
+  declared by the env (NOT a raw PV). For `lcls_ii`, `beam_loss` is in
+  the env's `observables` list. The actual PV the env reads for that
+  observable is controlled by an env **param**, NOT the constraint
+  name. For `lcls_ii` the relevant env param is `loss_pv`. Example:
+
+  ```yaml
+  environment:
+    name: lcls_ii
+    params:
+      loss_pv: "LBLM:SPS:870:BS:I0_LOSS"   # the actual beam-loss PV
+      # method, event_code, points, etc. as needed
+  vocs:
+    constraints:
+      beam_loss:                            # ← observable name, NOT a PV
+        - LESS_THAN
+        - 100.0
+  constraint_formulas:                      # mirror, even if empty
+    beam_loss:
+      formula: ""
+      variable_mapping: {}
+  critical_constraint_names:                # safety-critical → abort on violation
+    - beam_loss
+  ```
+
+  *Pattern B (raw PV name):* only when the env does NOT expose the
+  quantity as an observable. The constraint name is the raw PV; the
+  env reads it directly. Still mirror in `constraint_formulas` with
+  empty values.
+
+  **Decision rule**: call `load_environment_bounds(env)` and read its
+  `observables` field. If the quantity you want to constrain is in that
+  list (e.g. `beam_loss` for `lcls_ii`), use Pattern A and set the
+  matching env param. Otherwise use Pattern B (or skip the constraint).
+
+  **Critical trap — `loss_pv` ≠ `beam_loss` observable**: some envs
+  declare an env param like `loss_pv` *without* exposing `beam_loss` as
+  an observable. Concrete example: `cu_hxr/lcls` (the copper HXR env)
+  declares `loss_pv` in params but it's dead config — never read by
+  the env — and `beam_loss` is NOT in its observables list. Pattern A
+  silently fails to validate ("constraint XXX is not in the list").
+  For such envs, either omit the loss constraint (matching the
+  historical cu_hxr norm of `constraints: {}`) or use Pattern B with
+  a raw PV name. The ONLY signal is `observables` — never infer
+  observable availability from the presence of a param.
+
+  **Anti-mistake**: putting the raw PV `LBLM:SPS:870:BS:I0_LOSS`
+  directly under `vocs.constraints` for an `lcls_ii` env mixes the
+  patterns and Badger will reject it with "constraint XXX is not in
+  the list". Use the OBSERVABLE name + set `loss_pv` in
+  `environment.params`.
 - **max_evaluations on this round**: set to ≤ `remaining_stage_budget`.
   Build via `save_routine_draft(routine_dict)` — confirm the agent's
   routine validates and the YAML appears under
@@ -133,12 +207,21 @@ happens (new best, clear plateau).
 ##### 3d. Stop the round and decide retry
 
 ```
-control_run(campaign_id, action="stop")   # SIGTERM Badger; auto-archives
+control_run(campaign_id, action="stop")   # graceful stop; GUI STAYS OPEN
 refresh_archive(force=True)                # picks up the new archive YAML
 best = get_best_point(campaign_id)
 boundaries = check_knob_boundaries(campaign_id, tolerance=0.05)
 remaining_stage_budget -= n_evals_this_round
 ```
+
+`action="stop"` writes a sentinel file the Badger GUI watches; the GUI
+emits its own internal stop signal (same as the Stop button), letting
+the optimization subprocess clean up normally and the GUI's UI flip to
+"Stopped". The window stays open. The next `run_routine_live` then
+swaps the new routine into the SAME window.
+
+**Use `action="close"` ONLY at end-of-campaign** (or to abandon). That
+SIGTERMs the GUI process and closes the window.
 
 Branch:
 - **If `boundaries["any_at_boundary"]` AND `remaining_stage_budget > 5`**:
@@ -185,9 +268,10 @@ PV values and let them decide whether to apply.
 - **DON'T** call `run_routine_live` with a fresh `routine_path` that
   isn't this campaign's. Each campaign owns one Badger window; mixing
   routines from outside the campaign breaks the file-watcher swap.
-- **DON'T** kill Badger via `Bash` or `kill <pid>`. Use
-  `control_run(campaign_id, "stop")` — it sends SIGTERM gracefully so
-  the optimizer archives its data.
+- **DON'T** kill Badger via `Bash` or `kill <pid>`. Between rounds use
+  `control_run(campaign_id, "stop")` — the GUI window stays open.
+  Only use `control_run(campaign_id, "close")` at end-of-campaign or
+  to abandon, when you want the window gone.
 - **DON'T** propose a round-k routine without first calling
   `get_best_point` and `check_knob_boundaries` from round k−1. The
   whole point of the round-loop is to learn from the previous round.
@@ -197,3 +281,14 @@ PV values and let them decide whether to apply.
 - **DON'T** report objective values without checking `is_optimal` — a
   recent evaluation might not be the best one. `get_best_point` already
   handles that; use it.
+- **DON'T** put raw beam-loss PVs (e.g. `LBLM:SPS:870:BS:I0_LOSS`)
+  directly under `vocs.constraints` for an `lcls_ii` env. Use the
+  observable name `beam_loss` in the constraint, and set the actual
+  PV via `environment.params.loss_pv`. See step 3a "Constraints" for
+  the full pattern. If Badger pops up "constraint XXX is not in the
+  list" when the GUI loads, this is the cause 90% of the time.
+- **DON'T** build the routine dict before calling both
+  `extract_run_recipe(...)` (for env params + generator config) and
+  `load_environment_bounds(env)` (for observable + soft-bound info).
+  Without these the agent will guess env params and invent observable
+  names — both lead to invalid routines.

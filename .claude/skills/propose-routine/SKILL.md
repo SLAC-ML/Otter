@@ -218,6 +218,13 @@ constraint_formulas:
    directly under `vocs.constraints` for an `lcls_ii` env — that mixes
    the two patterns. Instead, put the PV in `environment.params.loss_pv`
    and reference the observable name `beam_loss` in `vocs.constraints`.
+4. **`loss_pv` in env params ≠ `beam_loss` observable available**. Some
+   envs declare `loss_pv` but don't expose `beam_loss` as an observable
+   (e.g., `cu_hxr/lcls` — copper HXR — declares `loss_pv` but it's
+   unused dead config and `beam_loss` is NOT observable). Always
+   verify via `load_environment_bounds(env)["observables"]`. If
+   `beam_loss` isn't there, either omit the loss constraint or use
+   Pattern B with the actual loss PV.
 
 **To find the correct env param name** for a given observable
 (e.g. which param controls `beam_loss`), grep the env's `__init__.py`.
