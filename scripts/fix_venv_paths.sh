@@ -3,20 +3,16 @@
 # fix_venv_paths.sh — rewrite hard-coded paths inside a venv tree that
 # was rsync'd from s3df to a different host.
 #
+# Handles BOTH venvs under AgenticOpt:
+#   .venv         — main Otter/Badger venv (xopt 2.x, claude_agent_sdk)
+#   .facet-venv   — FACET stage scripts venv (xopt 3.x, ml_tto/etc.)
+#
 # Usage:
-#   fix_venv_paths.sh <agenticopt-root>
+#   fix_venv_paths.sh <target-root> [portable-python-bin] [physical-root]
 #
-# Where <agenticopt-root> is the directory that contains .venv/ and
-# the osprey/ source tree (e.g. /tmp/agenticopt-staging or
-# /home/physics/zhezhang/AgenticOpt).
-#
-# Replaces:
-#   /sdf/group/mli/zhezhang/AgenticOpt        → <agenticopt-root>
-#   /sdf/home/z/zhezhang/.local/share/uv/python/cpython-3.11.14-linux-x86_64-gnu
-#                                             → <portable-python>/..  (its bin/python3.11)
-# Also recreates:
-#   .venv/bin/python{,3,3.11}                 → <portable-python>
-#   .venv/bin/claude                          → bundled claude CLI
+# Where <target-root> is the directory that the venvs WILL live under
+# at runtime (e.g. /home/physics/zhezhang/AgenticOpt). For staging,
+# <physical-root> is where the files actually exist right now.
 
 set -euo pipefail
 
@@ -32,65 +28,78 @@ fi
 ROOT="$1"
 PORTABLE_PY="${2:-/home/physics/zhezhang/Agentic/.python-3.11/bin/python3.11}"
 PHYSICAL_ROOT="${3:-${ROOT}}"
-VENV="${PHYSICAL_ROOT}/.venv"
 UV_PY_DIR="/sdf/home/z/zhezhang/.local/share/uv/python/cpython-3.11.14-linux-x86_64-gnu/bin"
 UV_PY_EXE="${UV_PY_DIR}/python3.11"
 S3DF_ROOT="/sdf/group/mli/zhezhang/AgenticOpt"
 
-if [[ ! -d "${VENV}" ]]; then
-  echo "ERROR: ${VENV} not found" >&2
-  exit 1
-fi
+# fix_one_venv <venv-physical-path> <bundle-claude:true|false>
+fix_one_venv() {
+  local VENV="$1"
+  local BUNDLE_CLAUDE="${2:-false}"
 
-echo "Fixing venv at ${VENV}"
-echo "  Target root (written into files): ${ROOT}"
-echo "  Physical root (where files live): ${PHYSICAL_ROOT}"
-echo "  Portable python: ${PORTABLE_PY}"
-
-# 1. Shebangs in .venv/bin/* (only ASCII text scripts)
-echo "  [1/5] rewriting shebangs in .venv/bin/*"
-for f in "${VENV}/bin/"*; do
-  [[ -L "$f" ]] && continue
-  [[ -f "$f" ]] || continue
-  # only touch files that look like text scripts
-  if file -b "$f" | grep -qE 'text|script'; then
-    sed -i "s|${S3DF_ROOT}|${ROOT}|g; s|${UV_PY_EXE}|${PORTABLE_PY}|g" "$f"
+  if [[ ! -d "${VENV}" ]]; then
+    echo "  SKIP: ${VENV} not found"
+    return 0
   fi
-done
 
-# 2. pyvenv.cfg — home = line
-echo "  [2/5] rewriting .venv/pyvenv.cfg"
-if [[ -f "${VENV}/pyvenv.cfg" ]]; then
-  sed -i "s|${UV_PY_DIR}|$(dirname "${PORTABLE_PY}")|g" "${VENV}/pyvenv.cfg"
-fi
+  echo "Fixing venv at ${VENV}"
 
-# 3. Editable-install .pth files (hard-coded source paths)
-echo "  [3/5] rewriting editable-install .pth files"
-SITE_PACKAGES="${VENV}/lib/python3.11/site-packages"
-shopt -s nullglob
-for f in "${SITE_PACKAGES}"/*.pth "${SITE_PACKAGES}"/__editable__*.py; do
-  [[ -f "$f" ]] || continue
-  sed -i "s|${S3DF_ROOT}|${ROOT}|g" "$f"
-done
-shopt -u nullglob
+  # 1. Shebangs in <venv>/bin/* (only ASCII text scripts)
+  echo "  [1/5] rewriting shebangs in $(basename "${VENV}")/bin/*"
+  for f in "${VENV}/bin/"*; do
+    [[ -L "$f" ]] && continue
+    [[ -f "$f" ]] || continue
+    if file -b "$f" | grep -qE 'text|script'; then
+      sed -i "s|${S3DF_ROOT}|${ROOT}|g; s|${UV_PY_EXE}|${PORTABLE_PY}|g" "$f"
+    fi
+  done
 
-# 4. Recreate python symlinks
-echo "  [4/5] recreating .venv/bin/python{,3,3.11} → ${PORTABLE_PY}"
-rm -f "${VENV}/bin/python" "${VENV}/bin/python3" "${VENV}/bin/python3.11"
-ln -s "${PORTABLE_PY}" "${VENV}/bin/python"
-ln -s "python" "${VENV}/bin/python3"
-ln -s "python" "${VENV}/bin/python3.11"
+  # 2. pyvenv.cfg — home = line
+  echo "  [2/5] rewriting pyvenv.cfg"
+  if [[ -f "${VENV}/pyvenv.cfg" ]]; then
+    sed -i "s|${UV_PY_DIR}|$(dirname "${PORTABLE_PY}")|g" "${VENV}/pyvenv.cfg"
+  fi
 
-# 5. Create .venv/bin/claude → bundled CLI
-BUNDLED_CLAUDE="${VENV}/lib/python3.11/site-packages/claude_agent_sdk/_bundled/claude"
-echo "  [5/5] creating .venv/bin/claude symlink"
-if [[ -x "${BUNDLED_CLAUDE}" ]]; then
-  ln -sf "../lib/python3.11/site-packages/claude_agent_sdk/_bundled/claude" "${VENV}/bin/claude"
-else
-  echo "    WARN: bundled claude not at ${BUNDLED_CLAUDE}"
-fi
+  # 3. Editable-install .pth files (hard-coded source paths)
+  echo "  [3/5] rewriting editable-install .pth files"
+  local SITE_PACKAGES="${VENV}/lib/python3.11/site-packages"
+  shopt -s nullglob
+  for f in "${SITE_PACKAGES}"/*.pth "${SITE_PACKAGES}"/__editable__*.py; do
+    [[ -f "$f" ]] || continue
+    sed -i "s|${S3DF_ROOT}|${ROOT}|g" "$f"
+  done
+  shopt -u nullglob
 
-echo "Done. Spot-check:"
-echo "  $(readlink "${VENV}/bin/python")"
-echo "  shebang of osprey: $(head -1 "${VENV}/bin/osprey" 2>/dev/null || echo '(no osprey in bin)')"
-echo "  claude: $(readlink "${VENV}/bin/claude" 2>/dev/null || echo 'MISSING')"
+  # 4. Recreate python symlinks
+  echo "  [4/5] recreating bin/python{,3,3.11} → ${PORTABLE_PY}"
+  rm -f "${VENV}/bin/python" "${VENV}/bin/python3" "${VENV}/bin/python3.11"
+  ln -s "${PORTABLE_PY}" "${VENV}/bin/python"
+  ln -s "python" "${VENV}/bin/python3"
+  ln -s "python" "${VENV}/bin/python3.11"
+
+  # 5. (Main venv only) create bin/claude → bundled CLI
+  if [[ "${BUNDLE_CLAUDE}" == "true" ]]; then
+    local BUNDLED_CLAUDE="${VENV}/lib/python3.11/site-packages/claude_agent_sdk/_bundled/claude"
+    echo "  [5/5] creating bin/claude symlink"
+    if [[ -x "${BUNDLED_CLAUDE}" ]]; then
+      ln -sf "../lib/python3.11/site-packages/claude_agent_sdk/_bundled/claude" "${VENV}/bin/claude"
+    else
+      echo "    WARN: bundled claude not at ${BUNDLED_CLAUDE}"
+    fi
+  else
+    echo "  [5/5] (skipping claude symlink for ${VENV})"
+  fi
+
+  echo "  python → $(readlink "${VENV}/bin/python")"
+}
+
+echo "Target root (written into files): ${ROOT}"
+echo "Physical root (where files live): ${PHYSICAL_ROOT}"
+echo "Portable python: ${PORTABLE_PY}"
+echo
+
+fix_one_venv "${PHYSICAL_ROOT}/.venv"       true
+fix_one_venv "${PHYSICAL_ROOT}/.facet-venv" false
+
+echo
+echo "Done."

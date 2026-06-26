@@ -152,9 +152,13 @@ def run_routine_live(
         if info is not None:
             facility_cfg = info[1]
 
-    badger_bin = shutil.which("badger")
+    # Same launcher pinning as routine_runner: OTTER_BADGER_BIN beats
+    # PATH lookup so deployments can route through a wrapper shim.
+    badger_bin = os.environ.get("OTTER_BADGER_BIN") or shutil.which("badger")
     if not badger_bin:
         return {"ok": False, "error": "badger CLI not found on PATH"}
+    if not (os.path.isfile(badger_bin) and os.access(badger_bin, os.X_OK)):
+        return {"ok": False, "error": f"badger launcher not executable: {badger_bin}"}
 
     stop_sentinel = d / "stop.flag"
     cmd = [badger_bin]

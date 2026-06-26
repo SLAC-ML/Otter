@@ -93,9 +93,14 @@ def run_routine(
     if err:
         return {"ok": False, "error": err}
 
-    badger_bin = shutil.which("badger")
-    if badger_bin is None:
+    # OTTER_BADGER_BIN lets a deployment pin the exact badger launcher
+    # (the workshop uses a HOME-redirecting shim) regardless of PATH
+    # ordering — venv activation re-prepends the real entry point.
+    badger_bin = os.environ.get("OTTER_BADGER_BIN") or shutil.which("badger")
+    if not badger_bin:
         return {"ok": False, "error": "badger CLI not found on PATH"}
+    if not (os.path.isfile(badger_bin) and os.access(badger_bin, os.X_OK)):
+        return {"ok": False, "error": f"badger launcher not executable: {badger_bin}"}
 
     # Load the env name from the routine YAML to pick the right
     # facility config (each facility has its own plugin root).

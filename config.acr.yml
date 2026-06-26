@@ -515,6 +515,8 @@ claude_code:
         BADGER_ARCHIVE_ROOT: "${BADGER_ARCHIVE_ROOT:-/home/physics/badger/archive}"
         BADGER_RESOURCES_ROOT: "${BADGER_RESOURCES_ROOT:-/home/physics/badger/resources}"
         BADGER_PLUGIN_ROOT: "${BADGER_PLUGIN_ROOT:-/home/physics/badger/resources/dev/plugins}"
+        # Offline knowledge pack ships inside the tree under data/knowledge/
+        KNOWLEDGE_ROOT: "${KNOWLEDGE_ROOT:-/home/physics/zhezhang/AgenticOpt/Otter/data/knowledge}"
         OTTER_ROOT: "{project_root}"
         OTTER_EPICS_GATEWAY: "${OTTER_EPICS_GATEWAY:-}"   # empty → direct CA on ACR
         # Propagate ACR's preconfigured EPICS gateway list into the MCP
@@ -528,11 +530,47 @@ claude_code:
         allow:
           - mcp__badger-archive__search_runs
           - mcp__badger-archive__extract_run_recipe
+          - mcp__badger-archive__search_knowledge
+          - mcp__badger-archive__get_knowledge_doc
           - mcp__badger-archive__list_environments
           - mcp__badger-archive__load_environment_bounds
           - mcp__badger-archive__read_live_machine
         ask:
           - mcp__badger-archive__save_routine_draft
+    # FACET-II 5-stage autonomous bring-up driver. The MCP server runs
+    # inside Otter's main .venv but spawns its env_worker subprocess
+    # with the dedicated .facet-venv (xopt 3.x + ml_tto + bax_algorithms
+    # + gpsr + lcls_tools + cheetah). BADGER_RESOURCES points at
+    # facet-resources/ (data artifact mirrored from rroussel's tree).
+    facet-mcp:
+      command: "/home/physics/zhezhang/AgenticOpt/.venv/bin/python"
+      args: ["{project_root}/services/facet-mcp/server.py"]
+      env:
+        BADGER_RESOURCES: "${BADGER_RESOURCES:-/home/physics/zhezhang/AgenticOpt/facet-resources}"
+        FACET_VENV_PY: "${FACET_VENV_PY:-/home/physics/zhezhang/AgenticOpt/.facet-venv/bin/python}"
+        OTTER_ROOT: "{project_root}"
+        EPICS_CA_ADDR_LIST: "${EPICS_CA_ADDR_LIST:-}"
+        EPICS_CA_AUTO_ADDR_LIST: "${EPICS_CA_AUTO_ADDR_LIST:-NO}"
+        PYTHONPATH: "{project_root}/services/facet-mcp"
+      permissions:
+        allow:
+          # Read-only / worker-management — safe to auto-approve
+          - mcp__facet-mcp__facet_campaign_status
+          - mcp__facet-mcp__verify_facet_stage
+          - mcp__facet-mcp__inspect_facet_dump
+          - mcp__facet-mcp__poll_facet_stage
+        ask:
+          # Spawn worker + run stage scripts that WRITE PVs. Always
+          # surface to operator before launching.
+          - mcp__facet-mcp__start_facet_campaign
+          - mcp__facet-mcp__stop_facet_campaign
+          - mcp__facet-mcp__run_facet_laser_steering
+          - mcp__facet-mcp__run_facet_schottky
+          - mcp__facet-mcp__run_facet_emittance_opt
+          - mcp__facet-mcp__run_facet_beam_steering
+          - mcp__facet-mcp__run_facet_tcav_phasing
+          - mcp__facet-mcp__run_facet_energy_spread
+          - mcp__facet-mcp__run_facet_6d_diagnostic
   # servers:                 # Override server settings (example)
   #   my-server:             # Add a custom MCP server
   #     command: "node"

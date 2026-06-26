@@ -24,13 +24,53 @@ Look for 2–5 runs that match the target environment, objective, or algorithm.
 - If the first search returns nothing, relax the most restrictive filter
   (drop objective, then algorithm, then widen the time window) and retry
   **once**.
-- If still empty, tell the user which filters returned no matches and ask
-  for guidance — do not proceed without reference runs.
+- If still empty (0 runs) — or **sparse** (fewer than 2 matching runs) — do
+  NOT hard-stop. Tell the user which filters returned no matches, then proceed
+  to **Step 1b** and compose from the offline knowledge pack instead. (When 1+
+  runs exist they stay primary; knowledge only fills the gaps — see Step 1b.)
 
 **Do NOT delegate to `logbook-search`, `logbook-deep-research`, or any
 ARIEL-backed agent.** On ACR, e-logs and wikis aren't reachable from Otter
-— those subagents time out. The `search_runs` MCP tool (over the Badger
-archive) is the only evidence source for this skill.
+— those subagents time out. Your grounding sources are LOCAL MCP tools only:
+`search_runs` (evidence from past runs) and, when runs are sparse,
+`search_knowledge` (the offline knowledge pack — Step 1b). Never reach for the
+network or ARIEL.
+
+## Step 1b — Knowledge fallback / blend (when runs are sparse)
+
+When Step 1 found **0–1** matching runs, supplement (or replace) run-derived
+reasoning with Otter's offline **knowledge pack** via `search_knowledge` —
+curated algorithm docs, generator-selection guidance, hyper-parameter defaults,
+objective semantics, constraint conventions. This is the sanctioned, ACR-safe
+fallback: no network, no subagents.
+
+1. Call `search_knowledge(query, ...)` with the same keywords you used for
+   `search_runs` (algorithm name, objective, env/beamline). Optionally scope
+   with `decision_point=`, `generator=`, or `env=`. It returns lean rows
+   (`doc_id, title, decision_point, trust, source, snippet, score`). An empty
+   `query` lists the corpus so you can see what knowledge exists.
+2. For the 1–3 most relevant rows, call `get_knowledge_doc(doc_id)` to read the
+   full doc. Progressive disclosure — don't fetch everything.
+3. In Step 3, source each decision the runs don't cover from these docs:
+   generator → the selection guide; hyper-parameters → the defaults doc;
+   `n_initial` → the initialization heuristic; objective direction → the
+   objective-semantics table; constraints → the constraint/safety docs.
+
+**Blend rule — history outranks knowledge.** If 1 run was found, its recipe is
+PRIMARY; knowledge only fills decisions the run leaves open and never overrides
+a value the run dictates. If 0 runs were found, knowledge is the sole prior —
+still subordinate to the live machine (Step 4).
+
+**Provenance.** Tag every value you take from a knowledge doc with
+`source: "knowledge"` and remember its `trust` tier (`curated` > `vetted` >
+`draft`) and `source` citation — you show these in the Step 5 provenance table.
+A `draft`/placeholder doc (e.g. the beam-loss-PV or extremum-seeking stubs)
+means "not yet trustworthy": surface it and ask the user rather than relying on
+it.
+
+**Never invent.** Knowledge is a sanctioned third grounding source, not a
+licence to fabricate. Do not propose a PV, generator, or field that isn't in a
+reference run, the env definition, or a knowledge doc.
 
 ## Step 2 — Extract recipes
 
@@ -48,6 +88,12 @@ Surface a short per-run summary in the conversation so the user can see
 what you're working from.
 
 ## Step 3 — Reason about the new routine
+
+> When runs are **sparse** (Step 1b), source each item below from the knowledge
+> docs you read instead of from candidate recipes, and tag each value
+> `source: "knowledge"`. When 1+ runs exist, runs are primary and knowledge
+> only fills gaps. Either way, the live machine (Step 4) still has the final say
+> on PVs and ranges.
 
 Using Claude's own reasoning (no tool calls needed here):
 
@@ -95,6 +141,19 @@ Present a per-knob table: `[knob, current, env_soft, hw_hard, proposed_range]`.
 **If `source` is "mock"**, tell the user the machine wasn't reachable and
 that proposed ranges are based on env-file bounds only — recommend the
 operator verify them before running.
+
+4d. **Verification gate for knowledge-sourced values.** Anything you took from
+the knowledge pack (Step 1b) must be confirmed against the live machine / env
+here — knowledge never overrides a machine fact:
+- A knowledge-suggested **knob PV** must appear in
+  `load_environment_bounds(env)`'s `knobs`, or read back `source: "live"` via
+  `read_live_machine`. If it can't be confirmed, mark it **UNVERIFIED** — drop
+  it or ask the user; do not silently put it in the routine.
+- A knowledge-suggested **constraint observable** (e.g. `beam_loss`) must be
+  present in `load_environment_bounds(env)["observables"]` (the `cu_hxr`
+  dead-`loss_pv` trap). If absent, fall back to a raw-PV constraint or omit it.
+- Knowledge **ranges** are heuristics only — always intersect with the env soft
+  bounds and live `.DRVL`/`.DRVH` from 4c.
 
 ## Step 5 — Compose, confirm, save
 
@@ -235,7 +294,33 @@ When in doubt, ask the user before guessing.
 Present a short summary (env, knobs, objective, generator, initial points,
 proposed ranges) and **ask the user for approval** before saving.
 
+**Provenance table (required whenever any value came from knowledge).** Show a
+per-field table with a grounding column so the operator sees exactly what is
+measured vs copied-from-a-run vs textbook default:
+
+| field | value | grounding | trust / source |
+|-------|-------|-----------|----------------|
+| `QUAD:…:BCTRL` | [lo, hi] | live | DRVL/DRVH, source:live |
+| generator | `upper_confidence_bound` | knowledge | vetted · xopt docs |
+| objective dir | MAXIMIZE | run | extract_run_recipe |
+
+Grounding is one of `run` / `live` / `env` / `knowledge`. Knowledge-grounded
+values are lower-confidence — say so, and surface any `draft`-trust value as
+"verify before use," exactly as you surface `source:"mock"` machine reads.
+
+**Approval gating.** **Safety-relevant** knowledge-grounded fields — constraints
+(esp. `critical_constraint_names`) and write-relevant variable ranges — ALWAYS
+need explicit user confirmation of the PV + value. Documented algorithm defaults
+(generator choice, hyper-parameters, `n_initial`) may be noted and auto-accepted
+unless the user asks to review them.
+
 On approval, call `save_routine_draft(routine_dict)`. Report the saved path.
+
+> Provenance metadata does NOT go inside `routine_dict` — Badger's `Routine`
+> model rejects unknown top-level fields (`extra_forbidden`). Summarize grounding
+> in the routine's `description`/`tags` (e.g. `tags: [otter-proposed,
+> knowledge-grounded]`); a richer provenance sidecar next to the saved YAML can
+> come later (not required for this draft).
 
 ## Step 6 — Offer to run (optional)
 

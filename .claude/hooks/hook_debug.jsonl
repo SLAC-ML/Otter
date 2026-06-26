@@ -58,3 +58,5 @@
 {"ts": "2026-04-21T21:37:03", "hook": "error-guidance", "tool": "mcp__ariel__status", "status": "no-error"}
 {"ts": "2026-04-21T21:38:22", "hook": "error-guidance", "tool": "mcp__workspace__create_interactive_plot", "status": "no-error"}
 {"ts": "2026-04-21T21:38:25", "hook": "error-guidance", "tool": "mcp__workspace__artifact_focus", "status": "no-error"}
+{"ts": "2026-06-26T03:44:28", "hook": "approval", "tool": "mcp__controls__channel_read", "status": "allow", "detail": "policy=skip tool=channel_read"}
+{"ts": "2026-06-26T03:44:29", "hook": "error-guidance", "tool": "mcp__controls__channel_read", "status": "no-error"}

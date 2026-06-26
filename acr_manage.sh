@@ -1,33 +1,70 @@
 #!/bin/bash
 # ============================================================
-# Otter ACR Deployment Manager
+# Otter ACR Deployment Manager  (LCLS + FACET-II)
 # ============================================================
-# Push code + venv updates from s3df (iana) to ACR (lcls-srv01).
-# ACR has no external network, so we prepare everything on s3df,
-# stage on mcclogin (which both sides can reach), fix hard-coded
-# paths, and the user pulls to ACR from there.
+# Push code + venvs + data artifacts from s3df (iana) to an ACR.
+# ACRs have no external network, so we prepare everything on s3df,
+# stage on the shared NFS path (which mcclogin also sees), fix
+# hard-coded paths, and the tree is transferred to the ACR.
 #
-# LLM traffic on ACR goes directly to ai-api.slac.stanford.edu
-# through ACR's corporate HTTP proxy (lcls-prod03:3128), so there
-# is no LiteLLM proxy or SSH tunnel to manage.
+# Two targets (2nd arg, default 'lcls'):
+#   lcls   -> physics@lcls-srv01  : ACR PULLS from mcclogin staging.
+#   facet  -> fphysics@facet-srv20: mcclogin PUSHES to the ACR
+#             (fphysics has no mcclogin login, so it can't pull), and
+#             a portable Python 3.11 is bundled into the tree (the
+#             host has no 3.11).
+#
+# The sync includes:
+#   • Otter, Badger, osprey       — main agent stack
+#   • facet, lcls-tools, ml-tto,
+#     bax_algorithms, gpsr        — FACET autonomous-control source
+#   • .venv                       — main venv (claude SDK + badger)
+#   • .facet-venv                 — FACET stack venv (xopt 3.x, ml_tto)
+#   • facet-resources/            — DATA ARTIFACT (Badger plugins,
+#                                   aboed BOED .pt models, base/)
+#   • .python-3.11/  (facet only) — bundled portable interpreter
 #
 # Usage:
-#   ./acr_manage.sh sync    -- Push code + venv to mcclogin staging
-#   ./acr_manage.sh status  -- Check ACR deployment + LLM reachability
+#   ./acr_manage.sh sync   [lcls|facet]   -- stage code + venvs + data
+#   ./acr_manage.sh status [lcls|facet]   -- check ACR deployment + LLM
 # ============================================================
 
 set -euo pipefail
 
-# ---- Configuration ----
+# ---- Shared configuration ----
 S3DF_ROOT="/sdf/group/mli/zhezhang/AgenticOpt"
-ACR_ROOT="/home/physics/zhezhang/AgenticOpt"
-ACR_HOST="lcls-srv01"
-ACR_USER="physics"
 MCC_HOST="mcclogin"
 S3DF_USER="zhezhang"
-ACR_PORTABLE_PY="/home/physics/zhezhang/Agentic/.python-3.11/bin/python3.11"
-STAGING="/sdf/group/mli/zhezhang/agenticopt-staging"
+# Source uv interpreter the s3df venvs were built against (bundled for facet).
+UV_PY_SRC="/sdf/home/z/zhezhang/.local/share/uv/python/cpython-3.11.14-linux-x86_64-gnu"
 
+# ---- Per-target configuration ----
+TARGET="${2:-lcls}"
+case "${TARGET}" in
+  lcls)
+    ACR_HOST="lcls-srv01"; ACR_USER="physics"
+    ACR_ROOT="/home/physics/zhezhang/AgenticOpt"
+    ACR_PORTABLE_PY="/home/physics/zhezhang/Agentic/.python-3.11/bin/python3.11"
+    CONFIG_SRC="config.acr.yml"
+    STAGING="/sdf/group/mli/zhezhang/agenticopt-staging"
+    TRANSFER="pull"          # ACR can reach mcclogin and pulls
+    BUNDLE_PORTABLE_PY="no"  # portable py already deployed separately on ACR
+    ;;
+  facet)
+    ACR_HOST="facet-srv20"; ACR_USER="fphysics"
+    ACR_ROOT="/home/fphysics/zhezhang/AgenticOpt"
+    ACR_PORTABLE_PY="${ACR_ROOT}/.python-3.11/bin/python3.11"   # bundled in-tree
+    CONFIG_SRC="config.facet-acr.yml"
+    STAGING="/sdf/group/mli/zhezhang/agenticopt-staging-facet"
+    TRANSFER="push"          # fphysics can't log in to mcclogin; mcclogin pushes
+    BUNDLE_PORTABLE_PY="yes" # facet-srv20 has no python3.11; ship one
+    ;;
+  *)
+    echo "Unknown target '${TARGET}'. Use: lcls | facet" >&2; exit 1 ;;
+esac
+
+# mcclogin sees the NFS staging dir under ~/group/<basename>
+STAGING_BASENAME="$(basename "${STAGING}")"
 SSH_ACR="ssh -A -J ${S3DF_USER}@${MCC_HOST} ${ACR_USER}@${ACR_HOST}"
 
 info()  { echo "[INFO]  $*"; }
@@ -37,18 +74,14 @@ err()   { echo "[ERROR] $*" >&2; }
 
 # ---- sync ----
 do_sync() {
-    info "Syncing AgenticOpt from s3df to mcclogin staging..."
+    info "Syncing AgenticOpt from s3df to staging for target=${TARGET} (${ACR_USER}@${ACR_HOST})"
     echo ""
 
     # Step 1: LOCAL rsync to a staging dir on the same NFS share.
-    # /sdf/group/mli/zhezhang/ is mounted on both iana AND mcclogin,
-    # so this is a local-disk copy (fast) — no network hop to mcclogin.
-    # Keep the ML stack (torch/xopt/badger) because Otter will later
-    # drive Badger programmatically to load and run proposed routines
-    # on ACR. Only strip obviously-unused packages: GUI (PyQt5),
-    # web-panel helper (playwright), and Google Sheets client.
-    info "Step 1/3: local rsync ${S3DF_ROOT} → ${STAGING} (via NFS, no network)"
-    info "  (modest slim: drops playwright, PyQt5, googleapi — keeps torch/xopt/badger)"
+    # /sdf/group/mli/zhezhang/ is mounted on both iana AND mcclogin, so
+    # this is a local-disk copy (fast) — no network hop to mcclogin.
+    info "Step 1/4: local rsync ${S3DF_ROOT} → ${STAGING} (via NFS, no network)"
+    info "  Slim: drops playwright, googleapi, jupyterlab"
     mkdir -p "${STAGING}"
     rsync -a --info=progress2 \
         --delete \
@@ -56,73 +89,112 @@ do_sync() {
         --exclude='/badger-resources/' \
         --exclude='/Otter-legacy/' \
         --exclude='/Otter/_agent_data/' \
+        --exclude='/.python-3.11/' \
+        --exclude='/virtual-accelerator/' \
+        --exclude='/va-conda/' --exclude='/.va-conda/' \
+        --exclude='/facet2-lattice/' \
+        `# not needed on ACR: VA rig, scratch dirs, top-level docs` \
+        --exclude='/va-rig/' \
+        --exclude='/workshop-mockup/' \
+        --exclude='/presentations/' \
+        --exclude='/pf_region/' \
+        --exclude='/va_served_pvs*.txt' \
+        --exclude='/input_beam.h5' \
+        --exclude='/*.html' \
         --exclude='__pycache__/' \
         --exclude='.git/' \
         --exclude='*.pyc' \
-        `# Playwright only — PyQt5 is kept because badger.errors imports it` \
+        --exclude='.ipynb_checkpoints/' \
         --exclude='.venv/lib/python3.11/site-packages/playwright/' \
-        `# Google Sheets channel DB — not used` \
         --exclude='.venv/lib/python3.11/site-packages/googleapiclient/' \
         --exclude='.venv/lib/python3.11/site-packages/google_auth*/' \
         --exclude='.venv/lib/python3.11/site-packages/google_api_core/' \
         --exclude='.venv/lib/python3.11/site-packages/grpc/' \
+        --exclude='.facet-venv/lib/python3.11/site-packages/jupyterlab/' \
+        --exclude='.facet-venv/lib/python3.11/site-packages/jupyter_server/' \
+        --exclude='.facet-venv/lib/python3.11/site-packages/jupyterlab_*/' \
+        --exclude='.facet-venv/lib/python3.11/site-packages/notebook/' \
+        --exclude='.facet-venv/lib/python3.11/site-packages/notebook_shim/' \
+        --exclude='.facet-venv/share/jupyter/' \
+        --exclude='.facet-venv/share/jupyterlab/' \
         "${S3DF_ROOT}/" "${STAGING}/"
-    ok "Code + venv staged at ${STAGING}/"
+    ok "Code + venvs + data artifacts staged at ${STAGING}/"
     echo ""
 
-    # Step 2: Run path-fixup locally on the staged tree + swap
-    # config.yml ← config.acr.yml so `osprey claude regen` on ACR
-    # reads ACR paths (regen always reads config.yml).
-    info "Step 2/3: fixing paths and swapping config.yml ← config.acr.yml"
-    bash "${STAGING}/Otter/scripts/fix_venv_paths.sh" "${ACR_ROOT}" "${ACR_PORTABLE_PY}" "${STAGING}"
-    if [ -f "${STAGING}/Otter/config.acr.yml" ]; then
-        cp "${STAGING}/Otter/config.acr.yml" "${STAGING}/Otter/config.yml"
-        ok "staged config.yml ← config.acr.yml"
+    # Step 2: (facet only) bundle the portable interpreter AFTER the
+    # --delete rsync (it lives outside S3DF_ROOT, so the main rsync would
+    # otherwise purge it).
+    if [ "${BUNDLE_PORTABLE_PY}" = "yes" ]; then
+        info "Step 2/4: bundling portable python ${UV_PY_SRC} → ${STAGING}/.python-3.11"
+        rsync -a --delete "${UV_PY_SRC}/" "${STAGING}/.python-3.11/"
+        ok "Portable python 3.11 bundled (target runtime: ${ACR_PORTABLE_PY})"
+    else
+        info "Step 2/4: portable python already on ACR — not bundling"
     fi
-    ok "Paths fixed for ACR_ROOT=${ACR_ROOT}, PYTHON=${ACR_PORTABLE_PY}"
     echo ""
 
-    # Step 3: Report pull command for the user
-    info "Step 3/3: staging complete"
+    # Step 3: Path-fixup on the staged tree + swap config.yml ← ${CONFIG_SRC}
+    # so `osprey claude regen` on ACR reads ACR paths (regen reads config.yml).
+    info "Step 3/4: fixing paths (ROOT=${ACR_ROOT}, PY=${ACR_PORTABLE_PY}) + config.yml ← ${CONFIG_SRC}"
+    bash "${STAGING}/Otter/scripts/fix_venv_paths.sh" "${ACR_ROOT}" "${ACR_PORTABLE_PY}" "${STAGING}"
+    if [ -f "${STAGING}/Otter/${CONFIG_SRC}" ]; then
+        cp "${STAGING}/Otter/${CONFIG_SRC}" "${STAGING}/Otter/config.yml"
+        ok "staged config.yml ← ${CONFIG_SRC}"
+    else
+        warn "${CONFIG_SRC} not found in staging — config.yml left as-is"
+    fi
+    echo ""
+
+    # Step 4: Report the transfer command for the user (writes to ACR).
+    info "Step 4/4: staging complete — transfer is yours to run (writes to ACR)"
     echo ""
     echo "========================================="
-    echo "  Staging area ready on mcclogin"
+    echo "  Staging ready: ${STAGING}"
+    echo "  (mcclogin sees it at ~/group/${STAGING_BASENAME}/)"
     echo "========================================="
     echo ""
-    echo "Now on ACR (${ACR_USER}@${ACR_HOST}), PULL:"
-    echo "  ssh -J ${MCC_HOST} ${ACR_USER}@${ACR_HOST}"
-    echo "  mkdir -p ${ACR_ROOT}"
-    echo "  # mcclogin sees the same NFS staging path via ~/group/agenticopt-staging/"
-    echo "  # Excludes keep ACR-local campaign state and operational logs intact,"
-    echo "  # silencing the cosmetic 'cannot delete non-empty directory' warnings."
-    echo "  rsync -az --delete --info=progress2 --partial \\\\"
-    echo "      --exclude='Otter/_agent_data/' \\\\"
-    echo "      --exclude='Otter/logs/' \\\\"
-    echo "      ${MCC_HOST}:${STAGING}/ ${ACR_ROOT}/"
+    if [ "${TRANSFER}" = "pull" ]; then
+        echo "On ACR (${ACR_USER}@${ACR_HOST}) — PULL from mcclogin:"
+        echo "  ssh -J ${MCC_HOST} ${ACR_USER}@${ACR_HOST}"
+        echo "  mkdir -p ${ACR_ROOT}"
+        echo "  # plain (incremental-recursive) rsync — avoid --info=progress2 on"
+        echo "  # ~100k files (it pre-builds the whole list in memory)."
+        echo "  rsync -az --delete --partial --info=name0,stats2 \\"
+        echo "      --exclude='Otter/_agent_data/' --exclude='Otter/logs/' \\"
+        echo "      ${MCC_HOST}:${STAGING}/ ${ACR_ROOT}/"
+    else
+        echo "On mcclogin — PUSH to the ACR (fphysics can't log in to mcclogin,"
+        echo "so the ACR cannot pull; push from mcclogin instead)."
+        echo "NB: do NOT use --info=progress2 here — it forces rsync to build the"
+        echo "    whole ~100k-file list in memory upfront, which mcclogin kills."
+        echo "    Plain (incremental-recursive) rsync streams with low memory."
+        echo "  ssh ${MCC_HOST}"
+        echo "  rsync -az --partial --info=name0,stats2 \\"
+        echo "      --exclude='Otter/_agent_data/' --exclude='Otter/logs/' \\"
+        echo "      ~/group/${STAGING_BASENAME}/ ${ACR_USER}@${ACR_HOST}:${ACR_ROOT}/"
+    fi
     echo ""
-    echo "Then launch Otter (first time — verify env):"
+    echo "Then launch Otter on ${ACR_HOST}:"
     echo "  cd ${ACR_ROOT}/Otter"
-    echo "  ./services/badger-archive-mcp/../../.venv/bin/python -c 'import osprey, badger.routine; print(\"ok\")'"
-    echo "  ./launch_acr.sh"
+    echo "  ${ACR_ROOT}/.venv/bin/python -c 'import osprey, badger.routine; print(\"ok\")'"
+    echo "  ./launch_acr.sh ${TARGET}"
     echo ""
 }
 
 # ---- status ----
 do_status() {
     echo "========================================="
-    echo "  Otter ACR Deployment Status"
+    echo "  Otter ACR Status — target=${TARGET} (${ACR_USER}@${ACR_HOST})"
     echo "========================================="
     echo ""
 
-    # Does the Otter tree exist on ACR?
     ACR_CHECK=$(${SSH_ACR} "[ -d ${ACR_ROOT}/Otter ] && echo 'deployed' || echo 'missing'" 2>/dev/null || echo "unreachable")
     case "${ACR_CHECK}" in
         deployed)   ok "Otter tree present at ${ACR_ROOT}/Otter" ;;
-        missing)    warn "Otter tree NOT deployed on ACR. Run: ./acr_manage.sh sync (then pull on ACR)" ;;
-        *)          warn "Cannot reach ACR via SSH" ;;
+        missing)    warn "Otter tree NOT deployed. Run: ./acr_manage.sh sync ${TARGET}" ;;
+        *)          warn "Cannot reach ${ACR_HOST} via SSH" ;;
     esac
 
-    # Venv sanity
     VENV_CHECK=$(${SSH_ACR} "[ -x ${ACR_ROOT}/.venv/bin/python ] && ${ACR_ROOT}/.venv/bin/python --version 2>&1 || echo 'missing'" 2>/dev/null || echo "ssh_fail")
     case "${VENV_CHECK}" in
         Python*)    ok "Venv python: ${VENV_CHECK}" ;;
@@ -130,29 +202,23 @@ do_status() {
         *)          warn "Venv probe failed: ${VENV_CHECK}" ;;
     esac
 
-    # Can ACR import osprey + badger.routine from the venv?
     IMPORT_CHECK=$(${SSH_ACR} "${ACR_ROOT}/.venv/bin/python -c 'import osprey, badger.routine; print(\"ok\")' 2>&1 | tail -1" 2>/dev/null || echo "ssh_fail")
     case "${IMPORT_CHECK}" in
         ok)         ok "Venv imports osprey + badger.routine cleanly" ;;
         *)          warn "Venv imports broken: ${IMPORT_CHECK}" ;;
     esac
 
-    # claude binary on PATH inside venv
     CLAUDE_CHECK=$(${SSH_ACR} "${ACR_ROOT}/.venv/bin/claude --version 2>&1 | head -1 || echo 'missing'" 2>/dev/null || echo "ssh_fail")
     case "${CLAUDE_CHECK}" in
         *Claude\ Code*) ok "Claude Code CLI: ${CLAUDE_CHECK}" ;;
-        missing)        warn "Claude CLI symlink missing at ${ACR_ROOT}/.venv/bin/claude" ;;
-        *)              warn "Claude CLI probe failed: ${CLAUDE_CHECK}" ;;
+        *)              warn "Claude CLI probe: ${CLAUDE_CHECK}" ;;
     esac
 
-    # SLAC gateway reachability through the corporate proxy
-    LLM_CHECK=$(${SSH_ACR} "HTTPS_PROXY=http://lcls-prod03.slac.stanford.edu:3128 curl -sSf --max-time 10 -o /dev/null -w 'ok:%{http_code}' https://ai-api.slac.stanford.edu/v1 2>/dev/null || echo 'unreachable'" 2>/dev/null || echo "ssh_fail")
+    LLM_CHECK=$(${SSH_ACR} "curl -sSf --max-time 12 -o /dev/null -w 'ok:%{http_code}' https://ai-api.slac.stanford.edu/v1 2>/dev/null || echo 'unreachable'" 2>/dev/null || echo "ssh_fail")
     case "${LLM_CHECK}" in
-        ok:*)           ok "ACR → SLAC gateway via proxy: ${LLM_CHECK}" ;;
-        unreachable)    warn "ACR → SLAC gateway via proxy: unreachable" ;;
-        *)              warn "LLM probe failed: ${LLM_CHECK}" ;;
+        ok:*)           ok "ACR → SLAC gateway (via host proxy): ${LLM_CHECK}" ;;
+        *)              warn "ACR → SLAC gateway: ${LLM_CHECK}" ;;
     esac
-
     echo ""
 }
 
@@ -161,10 +227,10 @@ case "${1:-}" in
     sync)   do_sync ;;
     status) do_status ;;
     *)
-        echo "Usage: $0 {sync|status}"
-        echo ""
-        echo "  sync    Push code + slim venv to mcclogin staging (then pull from ACR)"
-        echo "  status  Check deployment + LLM reachability on ACR"
+        echo "Usage: $0 {sync|status} [lcls|facet]"
+        echo "  sync    Stage code + slim venvs (+ portable py for facet) for transfer"
+        echo "  status  Check deployment + LLM reachability on the ACR"
+        echo "  target  lcls (default) | facet"
         exit 1
         ;;
 esac

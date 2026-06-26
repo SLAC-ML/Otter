@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Otter — Deployment &amp; Ops Cheatsheet</title>
+<style>
+  :root{
+    --ink:#16202e; --soft:#54617a; --line:#e2e7ef; --bg:#f4f6fa; --card:#fff;
+    --teal:#0f766e; --teal-ink:#0b5750; --teal-bg:#e6f3f1;
+    --blue:#2154c7; --blue-bg:#e9eefc; --amber:#9a5b00; --amber-bg:#fbf0db;
+    --rose:#b21d45; --rose-bg:#fbe7ec; --violet:#5b21b6; --violet-bg:#f0e9fd;
+    --green:#15803d; --green-bg:#e6f5ec;
+    --mono:"SFMono-Regular",ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--bg);font-size:14px;line-height:1.5}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  a{color:var(--teal-ink);text-decoration:none} a:hover{text-decoration:underline}
+  code{font-family:var(--mono);font-size:.86em;background:#eceff5;border:1px solid #e0e5ee;border-radius:4px;padding:.5px 4px;color:#243}
+  h1{font-size:22px;margin:0;font-weight:760;letter-spacing:-.01em}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.07em;color:var(--teal-ink);margin:0 0 9px;font-weight:750;display:flex;align-items:center;gap:8px}
+  h2 .n{display:inline-flex;width:21px;height:21px;border-radius:6px;background:var(--teal-bg);color:var(--teal-ink);align-items:center;justify-content:center;font-size:12px}
+  h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);margin:13px 0 5px;font-weight:700}
+
+  header{background:linear-gradient(120deg,#0f766e,#155e75 60%,#1e3a5f);color:#fff;padding:20px 0 18px}
+  header .wrap{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}
+  header .sub{opacity:.9;font-size:13px;margin-top:3px}
+  header .tag{font-family:var(--mono);font-size:11.5px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);padding:3px 9px;border-radius:6px}
+
+  nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;flex-wrap:wrap;gap:3px 16px;padding:8px 20px}
+  nav a{font-size:12.5px;color:var(--soft);font-weight:600}
+
+  main{padding:16px 0 50px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  @media(max-width:880px){.grid,.grid3{grid-template-columns:1fr}}
+  section{margin:18px 0;scroll-margin-top:46px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:15px 16px}
+
+  pre{background:#0f1722;color:#e7edf6;border-radius:8px;padding:11px 13px;overflow:auto;margin:7px 0;font-family:var(--mono);font-size:12.3px;line-height:1.55}
+  pre .c{color:#7e93ab}            /* comment */
+  pre .k{color:#7ee0c8}            /* command/keyword */
+  pre .v{color:#f0c987}            /* value/path */
+  pre .p{color:#9bb4d6}            /* prompt */
+  .lead{color:var(--soft);margin:2px 0 10px}
+
+  table{width:100%;border-collapse:collapse;font-size:12.7px;margin:6px 0}
+  th,td{text-align:left;padding:6px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#eef2f7;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--soft);font-weight:700}
+  td code{font-size:.92em}
+  tr:last-child td{border-bottom:none}
+
+  /* topology strip */
+  .topo{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .node{flex:1 1 200px;border:1px solid var(--line);border-radius:10px;padding:11px 13px;background:#fff}
+  .node .h{font-weight:750;font-size:13.5px;display:flex;align-items:center;gap:7px}
+  .node .m{font-family:var(--mono);font-size:11.6px;color:var(--soft);margin-top:4px;line-height:1.5}
+  .node.dev{border-color:#bfe0db;background:var(--teal-bg)}
+  .node.stage{border-color:#cdd9ee;background:var(--blue-bg)}
+  .node.acr{border-color:#f3dcb4;background:var(--amber-bg)}
+  .arrow{align-self:center;color:#8a99b2;font-weight:800;font-size:18px;font-family:var(--mono)}
+  .dot{width:8px;height:8px;border-radius:50%}
+  .dot.t{background:var(--teal)} .dot.b{background:var(--blue)} .dot.a{background:var(--amber)}
+
+  .pill{display:inline-block;font-size:10.5px;font-weight:700;padding:1.5px 7px;border-radius:5px;letter-spacing:.02em}
+  .p-allow{background:var(--green-bg);color:var(--green)}
+  .p-ask{background:var(--amber-bg);color:var(--amber)}
+  .p-warn{background:var(--rose-bg);color:var(--rose)}
+
+  .note{border-left:3px solid var(--teal);background:var(--teal-bg);border-radius:7px;padding:8px 12px;margin:8px 0;font-size:12.8px}
+  .warn{border-left:3px solid var(--rose);background:var(--rose-bg);border-radius:7px;padding:8px 12px;margin:8px 0;font-size:12.8px}
+  ul.tight{margin:5px 0;padding-left:18px} ul.tight li{margin:3px 0}
+  .kbd{font-family:var(--mono);font-size:11.5px;background:#eceff5;border:1px solid #dde2ec;border-bottom-width:2px;border-radius:5px;padding:1px 6px}
+  footer{border-top:1px solid var(--line);color:var(--soft);font-size:12px;padding:16px 0 40px}
+  .two{column-count:2;column-gap:22px} @media(max-width:880px){.two{column-count:1}}
+  .two .item{break-inside:avoid;margin-bottom:11px}
+  .item b{display:block;font-size:12.8px}
+  .item span{font-size:12.5px;color:var(--soft)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div>
+      <h1>🦦 Otter — Deployment &amp; Ops Cheatsheet</h1>
+      <div class="sub">Develop on S3DF · stage on shared NFS · deploy to an air‑gapped ACR. Commands are the source‑of‑truth from <code>acr_manage.sh</code> / <code>launch_acr.sh</code>.</div>
+    </div>
+    <span class="tag">target: lcls (default) | facet</span>
+  </div>
+</header>
+
+<nav><div class="wrap">
+  <a href="#topo">Topology</a>
+  <a href="#sync">Sync s3df→ACR</a>
+  <a href="#cmds">Commands</a>
+  <a href="#config">Configs &amp; regen</a>
+  <a href="#net">Network / LLM</a>
+  <a href="#paths">Paths</a>
+  <a href="#gotchas">Gotchas</a>
+</div></nav>
+
+<main class="wrap">
+
+  <!-- TOPOLOGY -->
+  <section id="topo">
+    <h2><span class="n">1</span>Topology — three environments</h2>
+    <div class="topo">
+      <div class="node dev">
+        <div class="h"><span class="dot t"></span>S3DF · dev</div>
+        <div class="m">host: <b>iana</b> (sdfiana0xx)<br>user: zhezhang<br>/sdf/group/mli/zhezhang/AgenticOpt<br>config: <b>config.yml</b></div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="node stage">
+        <div class="h"><span class="dot b"></span>Staging · shared NFS</div>
+        <div class="m">/sdf/group/mli/zhezhang/<br>agenticopt-staging&nbsp;(lcls)<br>…-staging-facet&nbsp;(facet)<br>seen by mcclogin at<br>~/group/&lt;basename&gt;/</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="node acr">
+        <div class="h"><span class="dot a"></span>ACR · air‑gapped prod</div>
+        <div class="m"><b>lcls</b>: physics@lcls-srv01<br>/home/physics/zhezhang/AgenticOpt<br><b>facet</b>: fphysics@facet-srv20<br>/home/fphysics/zhezhang/AgenticOpt</div>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h3>Why staging</h3>
+        <p class="lead" style="margin:0">ACRs have <b>no external network</b>. Everything is prepared on S3DF, copied to a staging dir on the same NFS share (a fast local‑disk copy — <b>no network hop</b>; mcclogin also mounts it), paths are fixed, then the tree is transferred over the mcclogin jump.</p>
+      </div>
+      <div class="card">
+        <h3>SSH (agent‑forward + jump host)</h3>
+        <pre><span class="k">ssh</span> -A -J zhezhang@<span class="v">mcclogin</span> physics@<span class="v">lcls-srv01</span>
+<span class="c"># transfer direction differs per target:</span>
+<span class="c"># lcls  → ACR PULLS from mcclogin staging</span>
+<span class="c"># facet → mcclogin PUSHES (fphysics can't log in to mcclogin)</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- SYNC -->
+  <section id="sync">
+    <h2><span class="n">2</span>Sync: S3DF → staging → ACR</h2>
+    <div class="warn"><b>ACR hosts are PRODUCTION.</b> <code>acr_manage.sh</code> only stages on S3DF and <b>prints</b> the transfer command — it never writes to the ACR. You run the transfer yourself. Never run ad‑hoc commands on an ACR host.</div>
+    <div class="grid">
+      <div class="card">
+        <h3>① Stage (on S3DF / iana)</h3>
+        <pre><span class="p">$</span> <span class="k">cd</span> /sdf/group/mli/zhezhang/AgenticOpt/Otter
+<span class="p">$</span> <span class="k">./acr_manage.sh sync</span> <span class="v">lcls</span>   <span class="c"># or: facet</span></pre>
+        <p class="lead" style="margin:6px 0 0">Does 4 steps automatically:</p>
+        <ul class="tight">
+          <li><b>1</b> local rsync <code>AgenticOpt/ → staging/</code> (<code>--delete</code>, slims venvs, drops big data — see Gotchas)</li>
+          <li><b>2</b> (facet only) bundle portable Python 3.11 into the tree</li>
+          <li><b>3</b> <code>fix_venv_paths.sh</code> rewrites hard‑coded paths + swaps <code>config.yml ← config.acr.yml</code></li>
+          <li><b>4</b> prints the transfer command (step ②)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>② Transfer (you run — writes to ACR)</h3>
+        <p class="lead" style="margin:0 0 4px"><b>lcls</b> — on the ACR, PULL from mcclogin:</p>
+        <pre><span class="k">ssh</span> -J mcclogin physics@lcls-srv01
+<span class="k">mkdir</span> -p <span class="v">/home/physics/zhezhang/AgenticOpt</span>
+<span class="k">rsync</span> -az --delete --partial --info=name0,stats2 \
+  --exclude=<span class="v">'Otter/_agent_data/'</span> --exclude=<span class="v">'Otter/logs/'</span> \
+  mcclogin:<span class="v">/sdf/group/mli/zhezhang/agenticopt-staging/</span> \
+  <span class="v">/home/physics/zhezhang/AgenticOpt/</span></pre>
+        <p class="lead" style="margin:6px 0 4px"><b>facet</b> — on mcclogin, PUSH to the ACR:</p>
+        <pre><span class="k">ssh</span> mcclogin
+<span class="k">rsync</span> -az --partial --info=name0,stats2 \
+  --exclude=<span class="v">'Otter/_agent_data/'</span> --exclude=<span class="v">'Otter/logs/'</span> \
+  ~/group/<span class="v">agenticopt-staging-facet/</span> \
+  fphysics@facet-srv20:<span class="v">/home/fphysics/zhezhang/AgenticOpt/</span></pre>
+      </div>
+    </div>
+    <div class="warn"><b>Never use <code>--info=progress2</code> on the ACR transfer.</b> It pre‑builds the whole ~100k‑file list in memory and gets OOM‑killed. Use plain incremental‑recursive <code>--info=name0,stats2</code>.</div>
+    <div class="card">
+      <h3>③ Launch on the ACR</h3>
+      <pre><span class="k">cd</span> /home/physics/zhezhang/AgenticOpt/Otter
+<span class="c"># smoke-test the deployed venv:</span>
+<span class="v">../.venv/bin/python</span> -c <span class="v">'import osprey, badger.routine; print("ok")'</span>
+<span class="k">./launch_acr.sh</span> <span class="v">lcls</span>     <span class="c"># sets proxy, activates venv, sources .env.acr,</span>
+                       <span class="c"># runs `osprey claude regen`, then `osprey claude chat`</span></pre>
+    </div>
+  </section>
+
+  <!-- COMMANDS -->
+  <section id="cmds">
+    <h2><span class="n">3</span>Frequently‑used commands</h2>
+    <div class="grid3">
+      <div class="card">
+        <h3>S3DF dev (iana)</h3>
+        <pre><span class="k">cd</span> .../AgenticOpt/Otter
+<span class="c"># re-render .claude/, .mcp.json,</span>
+<span class="c"># settings.json from config.yml:</span>
+<span class="k">osprey claude regen</span>
+<span class="c"># launch the agent locally:</span>
+<span class="k">osprey claude chat</span></pre>
+        <p class="lead" style="margin:6px 0 0">Run <code>regen</code> after editing <b>config.yml</b>, a <b>SKILL.md</b>, a <b>rule</b>, or an <b>MCP server</b>.</p>
+      </div>
+      <div class="card">
+        <h3>Deploy / check</h3>
+        <pre><span class="k">./acr_manage.sh sync</span>   lcls
+<span class="k">./acr_manage.sh status</span> lcls
+<span class="c"># status probes: tree present,</span>
+<span class="c"># venv python, osprey+badger</span>
+<span class="c"># import, claude CLI, LLM gw.</span></pre>
+      </div>
+      <div class="card">
+        <h3>MCP smoke tests</h3>
+        <pre><span class="c"># knowledge retrieval (no deps):</span>
+<span class="k">cd</span> services/badger-archive-mcp
+<span class="v">KNOWLEDGE_ROOT</span>=../../data/knowledge \
+  python -c <span class="v">"import knowledge;\
+print(knowledge.search_knowledge('ucb'))"</span>
+<span class="c"># full server import (needs venv):</span>
+<span class="v">../../.venv/bin/python</span> server.py</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONFIG -->
+  <section id="config">
+    <h2><span class="n">4</span>Configs &amp; regeneration</h2>
+    <div class="grid">
+      <div class="card">
+        <table>
+          <tr><th>File</th><th>Used by</th><th>Notes</th></tr>
+          <tr><td><code>config.yml</code></td><td>S3DF dev + what <code>regen</code> reads</td><td>source of truth locally</td></tr>
+          <tr><td><code>config.acr.yml</code></td><td>lcls ACR</td><td>swapped → <code>config.yml</code> during <code>sync lcls</code></td></tr>
+          <tr><td><code>config.facet-acr.yml</code></td><td>facet ACR</td><td>swapped during <code>sync facet</code></td></tr>
+        </table>
+        <div class="warn" style="margin-top:8px"><b>Edits you want on the ACR must also go in <code>config.acr.yml</code></b> — sync overwrites <code>config.yml</code> with it. (e.g. the <code>KNOWLEDGE_ROOT</code> env + the two knowledge‑tool permissions are now mirrored there.)</div>
+      </div>
+      <div class="card">
+        <h3>The regen contract</h3>
+        <p class="lead" style="margin:0 0 6px"><code>osprey claude regen</code> renders the generated artifacts from the YAML config. <b>Do not hand‑edit them</b> — they are regenerated (and are machine‑specific):</p>
+        <ul class="tight">
+          <li><code>.mcp.json</code> — MCP servers + env (paths are per‑machine)</li>
+          <li><code>.claude/settings.json</code> — permissions</li>
+          <li><code>CLAUDE.md</code>, <code>.claude/output-styles/…</code>, <code>statusline.py</code></li>
+        </ul>
+        <p class="lead" style="margin:6px 0 0">Custom <b>skills</b> under <code>.claude/skills/</code> (e.g. <code>propose-routine</code>) are <b>not</b> osprey‑managed — edit them directly; regen leaves them alone.</p>
+        <div class="note" style="margin-top:8px"><b>New knowledge tools</b> (<code>search_knowledge</code>, <code>get_knowledge_doc</code>) only appear in the agent <b>after a regen</b>. On the ACR, <code>launch_acr.sh</code> runs regen for you on every launch.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- NETWORK -->
+  <section id="net">
+    <h2><span class="n">5</span>Network &amp; LLM</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>On the ACR (air‑gapped)</h3>
+        <ul class="tight">
+          <li>No external internet. LLM → SLAC AI gateway <code>https://ai-api.slac.stanford.edu/v1</code> through the host <b>corporate HTTP proxy</b>.</li>
+          <li>lcls proxy: <code>lcls-prod03:3128</code> · facet proxy: <code>134.79.151.23:3128</code></li>
+          <li>osprey spawns a <b>localhost translation proxy</b>; Claude Code talks to <code>localhost:&lt;port&gt;</code> only. <code>NO_PROXY=localhost,127.0.0.1</code> (+ archiver host).</li>
+          <li><b>No LiteLLM proxy, no SSH tunnel</b> on the ACR. <code>SLAC_API_KEY</code> comes from <code>Otter/.env.acr</code> (or <code>.env</code>).</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>On S3DF dev</h3>
+        <ul class="tight">
+          <li>Provider/model set in <code>config.yml</code> → <code>claude_code.provider</code> + <code>api.providers</code>. Currently <b>slac / opus</b>.</li>
+          <li>EPICS: <code>OTTER_EPICS_GATEWAY</code> points at a gateway off‑ACR; on the ACR it is empty → <b>direct Channel Access</b> on the control network.</li>
+          <li>Run <code>./acr_manage.sh status lcls</code> to confirm the ACR can reach the SLAC gateway.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- PATHS -->
+  <section id="paths">
+    <h2><span class="n">6</span>Where things live</h2>
+    <table>
+      <tr><th>Thing</th><th>S3DF dev</th><th>lcls ACR</th></tr>
+      <tr><td>AgenticOpt root</td><td><code>/sdf/group/mli/zhezhang/AgenticOpt</code></td><td><code>/home/physics/zhezhang/AgenticOpt</code></td></tr>
+      <tr><td>main venv</td><td colspan="2"><code>&lt;root&gt;/.venv</code> (claude SDK + badger, xopt 2.x) · facet stack: <code>&lt;root&gt;/.facet-venv</code> (xopt 3.x)</td></tr>
+      <tr><td>Badger archive</td><td><code>&lt;root&gt;/badger-archive</code> (mirror; <b>not</b> synced)</td><td><code>/home/physics/badger/archive</code> (native)</td></tr>
+      <tr><td>Badger resources</td><td><code>&lt;root&gt;/badger-resources</code></td><td><code>/home/physics/badger/resources</code> (+ <code>/dev/plugins</code>)</td></tr>
+      <tr><td>knowledge pack</td><td colspan="2"><code>Otter/data/knowledge/</code> → <code>KNOWLEDGE_ROOT</code></td></tr>
+      <tr><td>portable Python 3.11</td><td>uv: <code>~/.local/share/uv/python/cpython-3.11.14-…</code></td><td><code>/home/physics/zhezhang/Agentic/.python-3.11</code> (facet: bundled in‑tree)</td></tr>
+      <tr><td>proposed routines</td><td colspan="2"><code>Otter/_agent_data/proposed_routines/</code> (excluded from sync)</td></tr>
+    </table>
+  </section>
+
+  <!-- GOTCHAS -->
+  <section id="gotchas">
+    <h2><span class="n">7</span>Gotchas &amp; facts</h2>
+    <div class="card">
+      <div class="two">
+        <div class="item"><b>ACR = production — never run commands there directly.</b><span>Stage on S3DF; the script prints the transfer for you. Treat the ACR as read‑mostly.</span></div>
+        <div class="item"><b>rsync exclude anchoring.</b><span>Leading slash = top‑level only (<code>/badger-archive/</code>); no slash = matches at every depth (<code>__pycache__/</code>). A bare <code>utils/</code> would nuke <i>every</i> utils dir.</span></div>
+        <div class="item"><b>Never <code>--info=progress2</code> on the ACR transfer.</b><span>~100k files → full list built in memory → OOM‑killed. Use <code>--info=name0,stats2</code>.</span></div>
+        <div class="item"><b>venv portability is automated.</b><span><code>scripts/fix_venv_paths.sh</code> rewrites <code>bin/*</code> shebangs, <code>pyvenv.cfg</code>, editable <code>.pth</code>/<code>__editable__*.py</code>, recreates <code>bin/python{,3,3.11}</code> → portable py, and <code>bin/claude</code> → bundled CLI. Runs inside <code>sync</code>.</span></div>
+        <div class="item"><b>uv portable Python + HTTPS.</b><span>Set <code>SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt</code> or TLS calls fail.</span></div>
+        <div class="item"><b>Use <code>uv</code>, not <code>pip</code></b><span>for managing the venvs.</span></div>
+        <div class="item"><b>Sync slims + excludes.</b><span>Drops playwright / googleapi / jupyterlab from the venvs; excludes <code>badger-archive/</code>, <code>badger-resources/</code>, <code>_agent_data/</code>, virtual‑accelerator, va‑conda, facet2‑lattice, presentations, <code>*.html</code> at root, etc. Badger archive+resources exist <b>natively</b> on the ACR.</span></div>
+        <div class="item"><b>config.acr.yml is the ACR source of truth.</b><span>Sync swaps it into <code>config.yml</code> before transfer — keep ACR‑relevant edits in both.</span></div>
+        <div class="item"><b>Regen after any config/skill/MCP change.</b><span><code>osprey claude regen</code>. On the ACR, <code>launch_acr.sh</code> does it every launch.</span></div>
+        <div class="item"><b>Two targets.</b><span><code>lcls</code> (default): ACR pulls; portable py pre‑deployed. <code>facet</code>: mcclogin pushes; portable py bundled in‑tree; <code>badger-archive</code> MCP is <b>disabled</b> (no FACET archive yet → no knowledge tools there).</span></div>
+        <div class="item"><b>EPICS on the ACR.</b><span><code>OTTER_EPICS_GATEWAY=""</code> → direct CA; <code>EPICS_CA_ADDR_LIST</code> propagated into the MCP subprocess env.</span></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer><div class="wrap">
+  Otter deployment &amp; ops reference · commands verified against <code>acr_manage.sh</code>, <code>launch_acr.sh</code>, <code>scripts/fix_venv_paths.sh</code>, <code>config.acr.yml</code>. Keep in sync when those change.
+</div></footer>
+</body>
+</html>

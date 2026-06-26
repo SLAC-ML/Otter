@@ -50,6 +50,10 @@
       "mcp__badger-archive__mcp__badger-archive__list_environments",
       "mcp__badger-archive__mcp__badger-archive__load_environment_bounds",
       "mcp__badger-archive__mcp__badger-archive__read_live_machine",
+      "mcp__facet-mcp__mcp__facet-mcp__facet_campaign_status",
+      "mcp__facet-mcp__mcp__facet-mcp__verify_facet_stage",
+      "mcp__facet-mcp__mcp__facet-mcp__inspect_facet_dump",
+      "mcp__facet-mcp__mcp__facet-mcp__poll_facet_stage",
       "NotebookEdit(_agent_data/artifacts/**)",
       "Task(data-visualizer)"
     ],"deny": [
@@ -64,7 +68,16 @@
       "mcp__python__execute",
       "mcp__osprey_workspace__setup_patch",
       "mcp__ariel__entry_create",
-      "mcp__badger-archive__mcp__badger-archive__save_routine_draft"
+      "mcp__badger-archive__mcp__badger-archive__save_routine_draft",
+      "mcp__facet-mcp__mcp__facet-mcp__start_facet_campaign",
+      "mcp__facet-mcp__mcp__facet-mcp__stop_facet_campaign",
+      "mcp__facet-mcp__mcp__facet-mcp__run_facet_laser_steering",
+      "mcp__facet-mcp__mcp__facet-mcp__run_facet_schottky",
+      "mcp__facet-mcp__mcp__facet-mcp__run_facet_emittance_opt",
+      "mcp__facet-mcp__mcp__facet-mcp__run_facet_beam_steering",
+      "mcp__facet-mcp__mcp__facet-mcp__run_facet_tcav_phasing",
+      "mcp__facet-mcp__mcp__facet-mcp__run_facet_energy_spread",
+      "mcp__facet-mcp__mcp__facet-mcp__run_facet_6d_diagnostic"
     ]
   },
   "hooks": {
@@ -209,6 +222,16 @@
       },
       {
         "matcher": "mcp__badger-archive__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/osprey_error_guidance.py\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__facet-mcp__.*",
         "hooks": [
           {
             "type": "command",

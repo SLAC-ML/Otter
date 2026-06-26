@@ -4,6 +4,8 @@ Badger Archive MCP Server — lean 6-tool version.
 Tools:
     search_runs         — keyword + structured filter over archive index
     extract_run_recipe  — VOCS, generator, env, objective trend (no full data)
+    search_knowledge    — keyword search over the offline knowledge pack
+    get_knowledge_doc   — full text of one knowledge doc (progressive disclosure)
     list_environments   — walk the Badger resources mirror
     load_environment_bounds — soft bounds + observable list from env file
     read_live_machine   — current PV values + .DRVL/.DRVH via EPICS gateway
@@ -13,6 +15,7 @@ Env vars:
     BADGER_ARCHIVE_ROOT   — archive root (mirrored from ACR)
     BADGER_RESOURCES_ROOT — resources root (mirrored from ACR)
     BADGER_PLUGIN_ROOT    — used by Badger factory (one facility)
+    KNOWLEDGE_ROOT        — offline knowledge pack (default data/knowledge/)
     OTTER_ROOT            — project root for sandbox writes
     OTTER_EPICS_GATEWAY   — EPICS gateway address (empty → direct CA)
 """
@@ -30,6 +33,10 @@ from env_loader import load_environment_bounds as _load_environment_bounds
 from live_machine import read_live_machine as _read_live_machine
 from routine_io import save_routine_draft as _save_routine_draft
 from routine_runner import run_routine as _run_routine
+from knowledge import (
+    search_knowledge as _search_knowledge,
+    get_knowledge_doc as _get_knowledge_doc,
+)
 
 # Auto-tune campaign primitives
 from auto_tune import (
@@ -107,6 +114,67 @@ def extract_run_recipe(run_path: str) -> dict[str, Any]:
     Use this to learn from a past run when proposing a new routine.
     """
     return archive().extract_recipe(run_path)
+
+
+# ── Knowledge fallback: search_knowledge ──────────────────────────────
+
+@mcp.tool()
+def search_knowledge(
+    query: str | None = None,
+    decision_point: str | None = None,
+    generator: str | None = None,
+    env: str | None = None,
+    limit: int = 8,
+) -> list[dict[str, Any]]:
+    """
+    Search Otter's offline KNOWLEDGE PACK — curated algorithm docs, generator
+    selection guidance, hyper-parameter defaults, objective semantics,
+    constraint conventions. This is the static counterpart to `search_runs`:
+    use it to compose a routine grounded in codified knowledge instead of in
+    past runs.
+
+    USE THIS when `search_runs` returns NO or FEW (< 2) historical runs for the
+    requested algorithm/objective — so the proposal isn't blocked by a lack of
+    run history. Pass the same keywords (algorithm name, objective, env). You
+    can scope with `decision_point` (one of: generator-selection,
+    hyperparameters, initialization, objective-direction, constraint-selection,
+    constraint-resolution, env-params, variable-ranges, knob-selection,
+    knob-staging), `generator` (exact xopt name), or `env`. An empty `query`
+    lists the (filtered) corpus so you can browse what knowledge exists.
+
+    Returns lean rows: doc_id, title, decision_point, trust (curated|vetted|
+    draft), source (citation), applies_to, snippet, score. Then call
+    `get_knowledge_doc(doc_id)` for the full text of the 1–3 most relevant docs.
+
+    PROVENANCE: knowledge is a prior, never an override. Tag any value you lift
+    from a doc with source:"knowledge" + its trust tier, keep it BELOW live
+    reads and real run recipes, and still verify knowledge-sourced PVs /
+    observables against the live machine before they enter a routine.
+    """
+    return _search_knowledge(
+        query=query,
+        decision_point=decision_point,
+        generator=generator,
+        env=env,
+        limit=limit,
+    )
+
+
+# ── Knowledge fallback: get_knowledge_doc ─────────────────────────────
+
+@mcp.tool()
+def get_knowledge_doc(doc_id: str) -> dict[str, Any]:
+    """
+    Return the FULL text (frontmatter + body) of one knowledge doc by its
+    `doc_id` (from a `search_knowledge` row). Progressive disclosure — fetch
+    full text only for the docs you actually need, exactly as you use
+    `extract_run_recipe` after `search_runs`.
+
+    Returns { ok: True, doc_id, title, decision_point, trust, source, updated,
+    applies_to, keywords, body, path } on success, or { ok: False, error,
+    available: [doc_id,...] } if the id is unknown.
+    """
+    return _get_knowledge_doc(doc_id)
 
 
 # ── Tool 3: list_environments ─────────────────────────────────────────
