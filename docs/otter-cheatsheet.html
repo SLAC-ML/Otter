@@ -132,9 +132,9 @@
       <div class="card">
         <h3>SSH (agent‑forward + jump host)</h3>
         <pre><span class="k">ssh</span> -A -J zhezhang@<span class="v">mcclogin</span> physics@<span class="v">lcls-srv01</span>
-<span class="c"># transfer direction differs per target:</span>
-<span class="c"># lcls  → ACR PULLS from mcclogin staging</span>
-<span class="c"># facet → mcclogin PUSHES (fphysics can't log in to mcclogin)</span></pre>
+<span class="c"># BOTH targets PUSH from mcclogin (you are zhezhang there):</span>
+<span class="c">#   rsync ~/group/&lt;staging&gt;/ → physics@/fphysics@ ACR</span>
+<span class="c"># physics@lcls-srv01 has no passwordless mcclogin login → can't pull</span></pre>
       </div>
     </div>
   </section>
@@ -158,22 +158,21 @@
       </div>
       <div class="card">
         <h3>② Transfer (you run — writes to ACR)</h3>
-        <p class="lead" style="margin:0 0 4px"><b>lcls</b> — on the ACR, PULL from mcclogin:</p>
-        <pre><span class="k">ssh</span> -J mcclogin physics@lcls-srv01
-<span class="k">mkdir</span> -p <span class="v">/home/physics/zhezhang/AgenticOpt</span>
+        <p class="lead" style="margin:0 0 4px"><b>lcls</b> — on mcclogin (as zhezhang), PUSH to the ACR:</p>
+        <pre><span class="k">ssh</span> -A mcclogin               <span class="c"># -A forwards your physics@ key</span>
 <span class="k">rsync</span> -az --delete --partial --info=name0,stats2 \
   --exclude=<span class="v">'Otter/_agent_data/'</span> --exclude=<span class="v">'Otter/logs/'</span> \
-  mcclogin:<span class="v">/sdf/group/mli/zhezhang/agenticopt-staging/</span> \
-  <span class="v">/home/physics/zhezhang/AgenticOpt/</span></pre>
-        <p class="lead" style="margin:6px 0 4px"><b>facet</b> — on mcclogin, PUSH to the ACR:</p>
-        <pre><span class="k">ssh</span> mcclogin
+  ~/group/<span class="v">agenticopt-staging/</span> \
+  physics@lcls-srv01:<span class="v">/home/physics/zhezhang/AgenticOpt/</span></pre>
+        <p class="lead" style="margin:6px 0 4px"><b>facet</b> — on mcclogin (as zhezhang), PUSH to the ACR:</p>
+        <pre><span class="k">ssh</span> -A mcclogin               <span class="c"># -A forwards your fphysics@ key</span>
 <span class="k">rsync</span> -az --partial --info=name0,stats2 \
   --exclude=<span class="v">'Otter/_agent_data/'</span> --exclude=<span class="v">'Otter/logs/'</span> \
   ~/group/<span class="v">agenticopt-staging-facet/</span> \
   fphysics@facet-srv20:<span class="v">/home/fphysics/zhezhang/AgenticOpt/</span></pre>
       </div>
     </div>
-    <div class="warn"><b>Never use <code>--info=progress2</code> on the ACR transfer.</b> It pre‑builds the whole ~100k‑file list in memory and gets OOM‑killed. Use plain incremental‑recursive <code>--info=name0,stats2</code>.</div>
+    <div class="warn"><b>Never use <code>--info=progress2</code> on the push.</b> rsync runs on <b>mcclogin</b> (a shared login node) and would pre‑build the whole ~100k‑file list in memory → OOM‑killed. Use plain incremental‑recursive <code>--info=name0,stats2</code>. Also <code>ssh <b>-A</b> mcclogin</code> — the forwarded agent is what lets mcclogin authenticate to the ACR account.</div>
     <div class="card">
       <h3>③ Launch on the ACR</h3>
       <pre><span class="k">cd</span> /home/physics/zhezhang/AgenticOpt/Otter
@@ -299,7 +298,8 @@ print(knowledge.search_knowledge('ucb'))"</span>
         <div class="item"><b>Sync slims + excludes.</b><span>Drops playwright / googleapi / jupyterlab from the venvs; excludes <code>badger-archive/</code>, <code>badger-resources/</code>, <code>_agent_data/</code>, virtual‑accelerator, va‑conda, facet2‑lattice, presentations, <code>*.html</code> at root, etc. Badger archive+resources exist <b>natively</b> on the ACR.</span></div>
         <div class="item"><b>config.acr.yml is the ACR source of truth.</b><span>Sync swaps it into <code>config.yml</code> before transfer — keep ACR‑relevant edits in both.</span></div>
         <div class="item"><b>Regen after any config/skill/MCP change.</b><span><code>osprey claude regen</code>. On the ACR, <code>launch_acr.sh</code> does it every launch.</span></div>
-        <div class="item"><b>Two targets.</b><span><code>lcls</code> (default): ACR pulls; portable py pre‑deployed. <code>facet</code>: mcclogin pushes; portable py bundled in‑tree; <code>badger-archive</code> MCP is <b>disabled</b> (no FACET archive yet → no knowledge tools there).</span></div>
+        <div class="item"><b>Two targets — both PUSH from mcclogin.</b><span>Use <code>ssh -A mcclogin</code> so your agent carries the ACR key (the one that makes <code>status</code> work). <code>lcls</code> (default): portable py pre‑deployed. <code>facet</code>: portable py bundled in‑tree; <code>badger-archive</code> <b>disabled</b> (no FACET archive → no knowledge tools there).</span></div>
+        <div class="item"><b>Don't pull from the ACR.</b><span>Run as <code>physics</code> on lcls‑srv01, a bare <code>mcclogin:</code> in rsync resolves to <code>physics@mcclogin</code> (no access → password prompt). Push from mcclogin instead, where you're <code>zhezhang</code> and name the ACR user explicitly.</span></div>
         <div class="item"><b>EPICS on the ACR.</b><span><code>OTTER_EPICS_GATEWAY=""</code> → direct CA; <code>EPICS_CA_ADDR_LIST</code> propagated into the MCP subprocess env.</span></div>
       </div>
     </div>

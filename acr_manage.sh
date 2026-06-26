@@ -7,8 +7,12 @@
 # stage on the shared NFS path (which mcclogin also sees), fix
 # hard-coded paths, and the tree is transferred to the ACR.
 #
-# Two targets (2nd arg, default 'lcls'):
-#   lcls   -> physics@lcls-srv01  : ACR PULLS from mcclogin staging.
+# Two targets (2nd arg, default 'lcls'). BOTH PUSH from mcclogin:
+#   lcls   -> physics@lcls-srv01  : mcclogin PUSHES to the ACR.
+#             physics@lcls-srv01 has no passwordless login to mcclogin, so
+#             pulling from the ACR would prompt for a password (or need a
+#             hand-edited username). Pushing from mcclogin as zhezhang — to
+#             the explicit physics@lcls-srv01 — avoids that.
 #   facet  -> fphysics@facet-srv20: mcclogin PUSHES to the ACR
 #             (fphysics has no mcclogin login, so it can't pull), and
 #             a portable Python 3.11 is bundled into the tree (the
@@ -47,7 +51,7 @@ case "${TARGET}" in
     ACR_PORTABLE_PY="/home/physics/zhezhang/Agentic/.python-3.11/bin/python3.11"
     CONFIG_SRC="config.acr.yml"
     STAGING="/sdf/group/mli/zhezhang/agenticopt-staging"
-    TRANSFER="pull"          # ACR can reach mcclogin and pulls
+    DELETE_FLAG="--delete"   # keep the ACR tree in sync with staging
     BUNDLE_PORTABLE_PY="no"  # portable py already deployed separately on ACR
     ;;
   facet)
@@ -56,7 +60,7 @@ case "${TARGET}" in
     ACR_PORTABLE_PY="${ACR_ROOT}/.python-3.11/bin/python3.11"   # bundled in-tree
     CONFIG_SRC="config.facet-acr.yml"
     STAGING="/sdf/group/mli/zhezhang/agenticopt-staging-facet"
-    TRANSFER="push"          # fphysics can't log in to mcclogin; mcclogin pushes
+    DELETE_FLAG=""           # no --delete on facet (preserve ACR-side files)
     BUNDLE_PORTABLE_PY="yes" # facet-srv20 has no python3.11; ship one
     ;;
   *)
@@ -146,6 +150,9 @@ do_sync() {
     echo ""
 
     # Step 4: Report the transfer command for the user (writes to ACR).
+    # BOTH targets PUSH from mcclogin: on mcclogin you are ${S3DF_USER}, so you
+    # push to ${ACR_USER}@${ACR_HOST} explicitly — the ACR account never needs a
+    # passwordless login back to mcclogin (which it doesn't have).
     info "Step 4/4: staging complete — transfer is yours to run (writes to ACR)"
     echo ""
     echo "========================================="
@@ -153,26 +160,18 @@ do_sync() {
     echo "  (mcclogin sees it at ~/group/${STAGING_BASENAME}/)"
     echo "========================================="
     echo ""
-    if [ "${TRANSFER}" = "pull" ]; then
-        echo "On ACR (${ACR_USER}@${ACR_HOST}) — PULL from mcclogin:"
-        echo "  ssh -J ${MCC_HOST} ${ACR_USER}@${ACR_HOST}"
-        echo "  mkdir -p ${ACR_ROOT}"
-        echo "  # plain (incremental-recursive) rsync — avoid --info=progress2 on"
-        echo "  # ~100k files (it pre-builds the whole list in memory)."
-        echo "  rsync -az --delete --partial --info=name0,stats2 \\"
-        echo "      --exclude='Otter/_agent_data/' --exclude='Otter/logs/' \\"
-        echo "      ${MCC_HOST}:${STAGING}/ ${ACR_ROOT}/"
-    else
-        echo "On mcclogin — PUSH to the ACR (fphysics can't log in to mcclogin,"
-        echo "so the ACR cannot pull; push from mcclogin instead)."
-        echo "NB: do NOT use --info=progress2 here — it forces rsync to build the"
-        echo "    whole ~100k-file list in memory upfront, which mcclogin kills."
-        echo "    Plain (incremental-recursive) rsync streams with low memory."
-        echo "  ssh ${MCC_HOST}"
-        echo "  rsync -az --partial --info=name0,stats2 \\"
-        echo "      --exclude='Otter/_agent_data/' --exclude='Otter/logs/' \\"
-        echo "      ~/group/${STAGING_BASENAME}/ ${ACR_USER}@${ACR_HOST}:${ACR_ROOT}/"
-    fi
+    echo "On mcclogin — PUSH to the ACR (${ACR_USER}@${ACR_HOST}):"
+    echo "  # -A forwards your agent so mcclogin can auth to ${ACR_USER}@${ACR_HOST}"
+    echo "  # with the SAME key that makes 'acr_manage.sh status ${TARGET}' work."
+    echo "  ssh -A ${MCC_HOST}"
+    echo "  # first-time only — create the destination dir:"
+    echo "  #   ssh -A ${ACR_USER}@${ACR_HOST} mkdir -p ${ACR_ROOT}"
+    echo "  # NB: do NOT use --info=progress2 — it builds the whole ~100k-file"
+    echo "  #     list in memory upfront and mcclogin OOM-kills it; plain"
+    echo "  #     incremental-recursive rsync streams with low memory."
+    echo "  rsync -az ${DELETE_FLAG} --partial --info=name0,stats2 \\"
+    echo "      --exclude='Otter/_agent_data/' --exclude='Otter/logs/' \\"
+    echo "      ~/group/${STAGING_BASENAME}/ ${ACR_USER}@${ACR_HOST}:${ACR_ROOT}/"
     echo ""
     echo "Then launch Otter on ${ACR_HOST}:"
     echo "  cd ${ACR_ROOT}/Otter"
