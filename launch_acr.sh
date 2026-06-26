@@ -93,6 +93,19 @@ if [ -z "${SLAC_API_KEY:-}" ]; then
     echo "WARNING: SLAC_API_KEY not set — LLM calls will fail"
 fi
 
+# ---- MCP server startup / tool timeouts ----
+# The FIRST launch after an rsync has a COLD page cache, so the heavy imports
+# are slow: badger-archive pulls in badger -> xopt -> botorch -> torch
+# (~8s warm, much more cold) and osprey's control_system import was measured at
+# ~19s cold. Claude Code's default 30s MCP startup timeout (MCP_TIMEOUT) fires
+# before they finish and drops `badger-archive` and `controls` (facet-mcp uses
+# a lighter stack and beats the default). Give cold starts headroom; warm
+# launches still connect in ~5s. Tool timeout is also raised — the first
+# archive query builds the run index, which can be slow cold.
+export MCP_TIMEOUT="${MCP_TIMEOUT:-120000}"                 # MCP server startup (ms)
+export MCP_CONNECT_TIMEOUT="${MCP_CONNECT_TIMEOUT:-120000}" # MCP connection establish (ms) — the gate the failure log hit
+export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-120000}"       # MCP tool call (ms)
+
 # ---- Regenerate Claude Code artifacts (regen reads config.yml) ----
 cd "${OTTER_ROOT}"
 osprey claude regen 2>&1 | tail -5
