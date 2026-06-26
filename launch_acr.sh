@@ -106,6 +106,15 @@ export MCP_TIMEOUT="${MCP_TIMEOUT:-120000}"                 # MCP server startup
 export MCP_CONNECT_TIMEOUT="${MCP_CONNECT_TIMEOUT:-120000}" # MCP connection establish (ms) — the gate the failure log hit
 export MCP_TOOL_TIMEOUT="${MCP_TOOL_TIMEOUT:-120000}"       # MCP tool call (ms)
 
+# ---- Offline web/vendor assets (air-gapped ACR) ----
+# osprey v2026.5.0 stopped bundling web vendor JS/CSS (Plotly, xterm,
+# highlight.js, KaTeX) and defaults to loading them from a CDN. The ACR has no
+# internet, so switch the interfaces (dashboards, data-viz, web terminal) to the
+# locally-bundled assets under osprey/.../interfaces/**/static/vendor/. Those
+# were populated on s3df with `osprey vendor fetch` and ship in the synced tree;
+# if they ever go missing, re-run the fetch on s3df and re-sync.
+export OSPREY_OFFLINE="${OSPREY_OFFLINE:-1}"
+
 # ---- Regenerate Claude Code artifacts (regen reads config.yml) ----
 cd "${OTTER_ROOT}"
 osprey claude regen 2>&1 | tail -5
