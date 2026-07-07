@@ -67,12 +67,13 @@ export OTTER_EPICS_GATEWAY=""   # empty → direct CA on the ACR control network
 export OTTER_ROOT
 
 # ---- FACET autonomous-tuning env vars ----
-# The facet-mcp env_worker spawns the stage scripts under .facet-venv.
+# The facet-mcp env_worker spawns the stage scripts under the unified .venv
+# (agent framework + FACET stack are now one venv; .facet-venv is retired).
 # BADGER_RESOURCES (no _ROOT suffix) points at the data artifact:
 #   <BADGER_RESOURCES>/facet/plugins/environments/inj_emit/...
 #   <BADGER_RESOURCES>/facet/aboed/*.pt ; <BADGER_RESOURCES>/base/...
 export BADGER_RESOURCES="${ACR_ROOT}/facet-resources"
-export FACET_VENV_PY="${ACR_ROOT}/.facet-venv/bin/python"
+export FACET_VENV_PY="${ACR_ROOT}/.venv/bin/python"
 
 # ---- Activate environment ----
 if [ -f "${ACR_ROOT}/.venv/bin/activate" ]; then

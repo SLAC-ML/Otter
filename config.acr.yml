@@ -539,7 +539,7 @@ claude_code:
           - mcp__badger-archive__save_routine_draft
     # FACET-II 5-stage autonomous bring-up driver. The MCP server runs
     # inside Otter's main .venv but spawns its env_worker subprocess
-    # with the dedicated .facet-venv (xopt 3.x + ml_tto + bax_algorithms
+    # with the dedicated .venv (xopt 3.x + ml_tto + bax_algorithms
     # + gpsr + lcls_tools + cheetah). BADGER_RESOURCES points at
     # facet-resources/ (data artifact mirrored from rroussel's tree).
     facet-mcp:
@@ -547,7 +547,7 @@ claude_code:
       args: ["{project_root}/services/facet-mcp/server.py"]
       env:
         BADGER_RESOURCES: "${BADGER_RESOURCES:-/home/physics/zhezhang/AgenticOpt/facet-resources}"
-        FACET_VENV_PY: "${FACET_VENV_PY:-/home/physics/zhezhang/AgenticOpt/.facet-venv/bin/python}"
+        FACET_VENV_PY: "${FACET_VENV_PY:-/home/physics/zhezhang/AgenticOpt/.venv/bin/python}"
         OTTER_ROOT: "{project_root}"
         EPICS_CA_ADDR_LIST: "${EPICS_CA_ADDR_LIST:-}"
         EPICS_CA_AUTO_ADDR_LIST: "${EPICS_CA_AUTO_ADDR_LIST:-NO}"

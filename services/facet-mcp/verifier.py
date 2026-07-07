@@ -45,25 +45,23 @@ def _finite(x) -> bool:
 
 def _verify_laser_steering(result: dict[str, Any], thresholds: dict[str, Any] | None):
     """
-    BAX solenoid alignment. Success when the best objective (kick
-    minimization) is finite + the script returned a best_inputs.
+    BAX solenoid alignment. The routine's VOCS has NO scalar objective (BAX
+    optimizes an information-gain acquisition), so ``best_metric`` is NaN BY
+    DESIGN. Success = the run completed cleanly AND ran at least ``min_n_evals``
+    evaluations. Do NOT require a finite best_metric — that would fail every
+    physically successful alignment (this is a completion-style verifier, like
+    schottky).
 
     Override `min_n_evals` to require at least that many evaluations.
     """
     t = thresholds or {}
     min_n_evals = int(t.get("min_n_evals", 30))
-    extras = result.get("extras", {})
-    n_evals = int(extras.get("n_evals", 0))
-    metric = result.get("best_metric")
+    n_evals = int(result.get("extras", {}).get("n_evals", 0))
+    if not result.get("ok"):
+        return _fail(None, None, "laser_steering did not complete cleanly", n_evals=n_evals)
     if n_evals < min_n_evals:
-        return _fail(
-            metric, None,
-            f"only {n_evals} evals < required {min_n_evals}",
-            n_evals=n_evals,
-        )
-    if not _finite(metric):
-        return _fail(metric, None, "best_metric is not finite")
-    return _pass(metric, None, "BAX completed, finite best objective", n_evals=n_evals)
+        return _fail(None, None, f"only {n_evals} evals < required {min_n_evals}", n_evals=n_evals)
+    return _pass(None, None, f"BAX solenoid alignment completed ({n_evals} evals)", n_evals=n_evals)
 
 
 def _verify_schottky(result: dict[str, Any], thresholds: dict[str, Any] | None):

@@ -60,3 +60,18 @@
 {"ts": "2026-04-21T21:38:25", "hook": "error-guidance", "tool": "mcp__workspace__artifact_focus", "status": "no-error"}
 {"ts": "2026-06-26T03:44:28", "hook": "approval", "tool": "mcp__controls__channel_read", "status": "allow", "detail": "policy=skip tool=channel_read"}
 {"ts": "2026-06-26T03:44:29", "hook": "error-guidance", "tool": "mcp__controls__channel_read", "status": "no-error"}
+{"ts": "2026-06-29T20:59:09", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-06-29T20:59:09", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-06-29T20:59:21", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-06-29T20:59:21", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-06-29T20:59:28", "hook": "error-guidance", "tool": "mcp__badger-archive__load_environment_bounds", "status": "no-error"}
+{"ts": "2026-06-29T21:01:20", "hook": "error-guidance", "tool": "mcp__badger-archive__read_live_machine", "status": "no-error"}
+{"ts": "2026-06-29T21:02:04", "hook": "error-guidance", "tool": "mcp__badger-archive__save_routine_draft", "status": "no-error"}
+{"ts": "2026-07-07T19:37:16", "hook": "error-guidance", "tool": "mcp__badger-archive__search_runs", "status": "no-error"}
+{"ts": "2026-07-07T19:37:32", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-07-07T19:37:32", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-07-07T19:37:32", "hook": "error-guidance", "tool": "mcp__badger-archive__extract_run_recipe", "status": "no-error"}
+{"ts": "2026-07-07T19:37:45", "hook": "error-guidance", "tool": "mcp__badger-archive__load_environment_bounds", "status": "no-error"}
+{"ts": "2026-07-07T19:38:16", "hook": "error-guidance", "tool": "mcp__badger-archive__read_live_machine", "status": "no-error"}
+{"ts": "2026-07-07T19:38:57", "hook": "error-guidance", "tool": "mcp__badger-archive__save_routine_draft", "status": "no-error"}
+{"ts": "2026-07-07T19:42:41", "hook": "error-guidance", "tool": "mcp__badger-archive__run_routine", "status": "no-error"}

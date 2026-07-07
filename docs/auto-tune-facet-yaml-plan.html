@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FACET-II Auto-Tune v2 — YAML-Orchestrated &amp; Verified (Plan)</title>
+<style>
+  :root{
+    --ink:#1a2233; --ink-soft:#48526b; --line:#e3e7ef; --bg:#f6f8fb; --card:#ffffff;
+    --accent:#0f766e; --accent-soft:#e6f3f1; --accent-ink:#0b5750;
+    --blue:#2563eb; --blue-soft:#e8effe; --amber:#b45309; --amber-soft:#fdf2e0;
+    --rose:#be123c; --rose-soft:#fdeaef; --violet:#6d28d9; --violet-soft:#f1ebfd;
+    --green:#15803d; --green-soft:#e7f5ec;
+    --mono:"SFMono-Regular",ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--bg);line-height:1.62;font-size:16px}
+  a{color:var(--accent-ink);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  header.hero{background:linear-gradient(135deg,#6d28d9 0%,#155e75 55%,#0f766e 100%);color:#fff;padding:54px 0 46px}
+  .kicker{font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;opacity:.82;font-weight:600}
+  header.hero h1{font-size:33px;line-height:1.18;margin:12px 0 10px;font-weight:750;letter-spacing:-.01em}
+  header.hero p.sub{font-size:18px;opacity:.95;margin:0;max-width:820px}
+  .meta-row{margin-top:22px;display:flex;flex-wrap:wrap;gap:10px}
+  .pill{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:500}
+  nav.toc{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  nav.toc .wrap{display:flex;flex-wrap:wrap;gap:4px 18px;padding:11px 24px}
+  nav.toc a{font-size:13.5px;color:var(--ink-soft);font-weight:500;padding:3px 0}
+  nav.toc a:hover{color:var(--accent-ink)}
+  main{padding:14px 0 70px}
+  section{margin:40px 0;scroll-margin-top:64px}
+  h2{font-size:24px;font-weight:720;letter-spacing:-.01em;margin:0 0 6px;display:flex;align-items:center;gap:11px}
+  h2 .num{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;border-radius:8px;background:var(--violet-soft);color:var(--violet);font-size:15px;font-weight:700}
+  h3{font-size:17.5px;font-weight:680;margin:24px 0 8px}
+  p{margin:10px 0} .lead{color:var(--ink-soft);font-size:16.5px;margin:4px 0 18px}
+  code{font-family:var(--mono);font-size:.875em;background:#eef1f6;color:#324;padding:1.5px 5px;border-radius:4px;border:1px solid #e2e6ee}
+  strong{font-weight:680} ul,ol{margin:10px 0;padding-left:22px} li{margin:5px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;box-shadow:0 1px 3px rgba(20,30,60,.04)}
+  .card + .card{margin-top:16px}
+  .callout{border-radius:12px;padding:15px 18px;margin:16px 0;border:1px solid;font-size:15px}
+  .callout .ct{font-weight:700;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;display:block}
+  .c-accent{background:var(--accent-soft);border-color:#bfe0db;color:var(--accent-ink)}
+  .c-blue{background:var(--blue-soft);border-color:#cdddfb;color:#1e40af}
+  .c-amber{background:var(--amber-soft);border-color:#f3d8a8;color:#92400e}
+  .c-rose{background:var(--rose-soft);border-color:#f6c9d4;color:#9f1239}
+  .c-violet{background:var(--violet-soft);border-color:#ddd0f7;color:#5b21b6}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14.5px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:10px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#eef2f7;font-weight:680;font-size:13px} tr:last-child td{border-bottom:none}
+  pre{background:#0f1729;color:#e7ecf5;border-radius:12px;padding:15px 17px;overflow:auto;font-family:var(--mono);font-size:12.5px;line-height:1.6;margin:14px 0}
+  pre .c{color:#7c89a8} pre .k{color:#c4b5fd} pre .s{color:#86efac} pre .y{color:#fcd34d}
+  .arrow{color:var(--violet);font-weight:700}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;margin:10px 0}
+  .flow .node{background:var(--accent-soft);color:var(--accent-ink);border:1px solid #bfe0db;border-radius:8px;padding:5px 10px;font-weight:600}
+  .flow .r{background:var(--rose-soft);color:#9f1239;border-color:#f6c9d4}
+  .tag{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:650}
+  .t-new{background:var(--violet-soft);color:var(--violet)} .t-reuse{background:var(--green-soft);color:var(--green)}
+  .mini{font-size:13px;color:var(--ink-soft)}
+  footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--ink-soft);font-size:13.5px}
+  .badge{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--violet);background:var(--violet-soft);border:1px solid #ddd0f7;border-radius:6px;padding:2px 7px}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">Otter · FACET-II · Design Plan <span class="badge" style="color:#fff;background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3)">proposal</span></div>
+    <h1>Auto-Tune v2 — YAML-Orchestrated &amp; Verified</h1>
+    <p class="sub">A second FACET-II auto-tune path that adopts autonomous-control's <code>AGENT.md</code> pattern — a single YAML that orchestrates the tuning steps — while keeping Otter's <b>check → run → verify → retry</b> guarantee that the runner alone doesn't provide.</p>
+    <div class="meta-row">
+      <span class="pill">status · IMPLEMENTED ✓ (2026-06-30)</span>
+      <span class="pill">source · autonomous_control/AGENT.md + runner.py</span>
+      <span class="pill">keeps · per-phase check/verify/retry</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc"><div class="wrap">
+  <a href="#why">1 · Two styles</a>
+  <a href="#pattern">2 · The AGENT.md pattern</a>
+  <a href="#gap">3 · The gap</a>
+  <a href="#arch">4 · Architecture</a>
+  <a href="#yaml">5 · YAML schema</a>
+  <a href="#engine">6 · The engine loop</a>
+  <a href="#mcp">7 · Tools &amp; skill</a>
+  <a href="#compare">8 · v1 vs v2</a>
+  <a href="#plan">9 · Build plan</a>
+  <a href="#risks">10 · Decisions &amp; risks</a>
+</div></nav>
+
+<main class="wrap">
+
+  <section id="why">
+    <h2><span class="num">1</span> Two ways to orchestrate the same six phases</h2>
+    <p class="lead">The physics is identical to today's <code>/auto-tune-facet</code>: solenoid alignment → Schottky → emittance → beam steering → TCAV phasing → energy spread. What changes is <em>who holds the sequence</em>.</p>
+    <div class="card">
+      <p><strong>Today (v1):</strong> the <em>skill's prose</em> is the orchestrator. It calls one MCP tool per stage (<code>run_facet_&lt;stage&gt;</code>), reads a verifier, and the LLM decides — in natural language — whether to retry, how to relax, and when to stop. The sequence lives in the model's head.</p>
+      <p><strong>Proposed (v2):</strong> a <em>YAML file</em> is the orchestrator, exactly as autonomous-control's <code>AGENT.md</code> describes. One declarative document lists the steps and their parameters; a deterministic <b>engine</b> runs them with check/verify/retry built in. The model's job shrinks to <em>authoring or picking the YAML</em> and narrating progress.</p>
+    </div>
+    <div class="callout c-violet">
+      <span class="ct">Why add a second path</span>
+      A declarative YAML workflow is <strong>reproducible</strong> (the same file reruns identically), <strong>reviewable</strong> (a physicist reads one document before a shift), <strong>upstream-aligned</strong> (it <em>is</em> the autonomous-control interface, so new routines like <code>l0_phasing</code> / <code>measure_emittance</code> come for free), and <strong>less model-dependent</strong> (the control flow is code, not prose). v1 stays for interactive, judgment-heavy tuning; v2 is for canned, repeatable bring-ups.
+    </div>
+  </section>
+
+  <section id="pattern">
+    <h2><span class="num">2</span> The AGENT.md pattern we adopt</h2>
+    <p class="lead">autonomous-control ships a unified entrance: a YAML list of steps, each a <code>{type, …params}</code> mapping, run by <code>runner.run_automatic_workflow</code>.</p>
+    <div class="card">
+      <p>Eight step <code>type</code>s map 1:1 to callables in <code>autonomous_control.facet.*</code> (the same routines Otter already calls per-stage):</p>
+      <p class="mini"><code>measure_emittance</code> · <code>optimize_schottky</code> · <code>optimize_alignment</code> · <code>minimize_energy_spread</code> · <code>minimize_injector_emittance</code> · <code>tcav_phasing</code> · <code>l0_phasing</code> · <code>optimize_laser_steering</code></p>
+      <pre><span class="c"># autonomous_control/facet/workflows/&lt;name&gt;.yml — the unified entrance</span>
+- <span class="k">type</span>: optimize_laser_steering
+  <span class="k">n_steps</span>: <span class="y">30</span>
+- <span class="k">type</span>: minimize_injector_emittance
+  <span class="k">n_steps</span>: <span class="y">3</span>
+  <span class="k">variables</span>:
+    <span class="k">SOLN:IN10:121:BCTRL</span>: [<span class="y">0.39</span>, <span class="y">0.41</span>]
+- <span class="k">type</span>: tcav_phasing
+  <span class="k">tcav_on_amplitude</span>: <span class="y">0.3</span></pre>
+      <p class="mini">Run: <code>python -m autonomous_control.facet.runner &lt;file&gt;.yml --dump_location results --reset_env_after</code>. One long-lived env, one combined Xopt dump, plus <code>env_utils.capture_env_state</code> / <code>restore_env_state</code> for safety.</p>
+    </div>
+    <div class="callout c-accent">
+      <span class="ct">What we reuse verbatim</span>
+      <code>STEP_HANDLERS</code> (the canonical step-type → callable map), <code>create_env()</code>, and <code>capture_env_state</code>/<code>restore_env_state</code>. The routines themselves are already in the unified <code>.venv</code>. We do <strong>not</strong> reinvent step execution.
+    </div>
+  </section>
+
+  <section id="gap">
+    <h2><span class="num">3</span> The gap: the runner is fire-and-forget</h2>
+    <p class="lead"><code>run_automatic_workflow</code> is intentionally simple — and that simplicity is exactly what we must extend.</p>
+    <div class="flow">
+      <span class="node">for step in yaml</span><span class="arrow">→</span>
+      <span class="node">handler(env, **params)</span><span class="arrow">→</span>
+      <span class="node">dump Xopt</span><span class="r">on any exception → raise (abort all)</span>
+    </div>
+    <table>
+      <thead><tr><th>Requirement</th><th>runner today</th><th>v2 must add</th></tr></thead>
+      <tbody>
+        <tr><td><b>Check</b> (precondition)</td><td>none — runs every step unconditionally</td><td>per-step gate: prior step passed, required PVs/state in range, dipole set, etc.</td></tr>
+        <tr><td><b>Verify</b> (postcondition)</td><td>none — dumps the Xopt and moves on</td><td>per-step pass/fail on the result (reuse <code>verifier.py</code> criteria)</td></tr>
+        <tr><td><b>Retry</b></td><td>none</td><td>relax params + rerun up to a budget</td></tr>
+        <tr><td><b>Error</b></td><td>fail-fast: first exception aborts the whole workflow</td><td>policy per step: retry vs stop vs continue; restore env on abort</td></tr>
+      </tbody>
+    </table>
+    <div class="callout c-amber">
+      <span class="ct">So the design is a merge</span>
+      Take the runner's <em>step map + env + capture/restore</em>, and wrap each step in v1's <em>check → run → verify → retry</em> loop. Neither piece is new; the value is the join, expressed declaratively.
+    </div>
+  </section>
+
+  <section id="arch">
+    <h2><span class="num">4</span> Proposed architecture</h2>
+    <p class="lead">A verified workflow <b>engine</b> drives the YAML step-by-step; a thin MCP surface + a thin skill sit on top.</p>
+    <div class="flow">
+      <span class="node">skill: pick/compose YAML</span><span class="arrow">→</span>
+      <span class="node">MCP: run_facet_workflow(yaml)</span><span class="arrow">→</span>
+      <span class="node">worker: verified engine</span><span class="arrow">→</span>
+      <span class="node">STEP_HANDLERS[type](env)</span>
+    </div>
+    <div class="card">
+      <ul>
+        <li><span class="tag t-new">new</span> <strong>Verified workflow engine</strong> (<code>verified_runner.py</code>) — loads YAML, holds one env (capture state first), and for each step runs <b>check → run → verify → retry</b>, streaming progress + writing per-step + summary results; restores env on abort.</li>
+        <li><span class="tag t-reuse">reuse</span> <strong>Step map + env</strong> — <code>autonomous_control.facet.runner.STEP_HANDLERS</code>, <code>create_env</code>/<code>reset_env</code>, <code>capture_env_state</code>/<code>restore_env_state</code>.</li>
+        <li><span class="tag t-reuse">reuse</span> <strong>Verifiers</strong> — <code>facet-mcp/verifier.py</code> per-stage criteria, re-keyed by step <code>type</code> and extended for the AGENT.md-only steps (<code>measure_emittance</code>, <code>l0_phasing</code>).</li>
+        <li><span class="tag t-new">new</span> <strong>MCP tools</strong> — a small surface: <code>run_facet_workflow</code>, <code>poll_facet_workflow</code>, <code>facet_workflow_status</code>, <code>stop_facet_workflow</code>.</li>
+        <li><span class="tag t-new">new</span> <strong>Thin skill</strong> (<code>auto-tune-facet-yaml</code>) + a <strong>library of canned workflows</strong> (<code>full-bringup.yml</code>, <code>emittance-only.yml</code>, …).</li>
+      </ul>
+    </div>
+    <div class="callout c-blue">
+      <span class="ct">Where does the engine live? — recommendation</span>
+      <strong>Extend facet-mcp</strong> (a new <code>verified_runner.py</code> module + a "workflow" command in the existing long-lived <code>env_worker</code>), rather than a whole new MCP server. It reuses the worker's env lifecycle, the FIFO/result-file plumbing, and <code>verifier.py</code> — the engine is a new <em>loop</em>, not new infrastructure. A separate server is only worth it if v2 must run fully independently of v1.
+    </div>
+  </section>
+
+  <section id="yaml">
+    <h2><span class="num">5</span> The YAML schema — AGENT.md + check/verify/retry</h2>
+    <p class="lead">Backward-compatible: a bare <code>{type, params}</code> still runs (with default policies). Optional <code>check</code>/<code>verify</code>/<code>retry</code>/<code>on_fail</code> blocks make each phase's contract explicit.</p>
+    <pre><span class="c"># full-bringup.yml — a verified workflow</span>
+<span class="k">defaults</span>:                      <span class="c"># applied to every step unless overridden</span>
+  <span class="k">retry</span>: { <span class="k">max_attempts</span>: <span class="y">2</span> }
+  <span class="k">on_fail</span>: <span class="s">pause</span>            <span class="c"># pause | stop | continue</span>
+
+<span class="k">steps</span>:
+  - <span class="k">type</span>: optimize_laser_steering
+    <span class="k">params</span>: { <span class="k">n_steps</span>: <span class="y">30</span> }
+    <span class="k">verify</span>: { <span class="k">min_n_evals</span>: <span class="y">30</span> }            <span class="c"># completion-only (BAX has no objective)</span>
+    <span class="k">retry</span>:  { <span class="k">relax</span>: { <span class="k">n_steps</span>: <span class="s">"+20"</span> } }
+
+  - <span class="k">type</span>: optimize_schottky
+    <span class="k">requires</span>: [optimize_laser_steering]      <span class="c"># CHECK: prior phase passed</span>
+    <span class="k">verify</span>: <span class="s">completed</span>                       <span class="c"># fixed-eval BOED scan</span>
+
+  - <span class="k">type</span>: minimize_injector_emittance
+    <span class="k">params</span>: { <span class="k">n_steps</span>: <span class="y">3</span>,
+              <span class="k">variables</span>: { <span class="k">SOLN:IN10:121:BCTRL</span>: [<span class="y">0.39</span>,<span class="y">0.41</span>] } }
+    <span class="k">verify</span>: { <span class="k">emittance_mean</span>: <span class="s">"&lt; 1.5"</span>, <span class="k">min_joint_bmag</span>: <span class="s">"&lt; 1.5"</span> }
+    <span class="k">retry</span>:  { <span class="k">max_attempts</span>: <span class="y">2</span>, <span class="k">relax</span>: { <span class="k">emittance_mean</span>: <span class="s">"&lt; 1.8"</span> } }
+
+  - <span class="k">type</span>: tcav_phasing
+    <span class="k">params</span>: { <span class="k">tcav_on_amplitude</span>: <span class="y">0.3</span> }
+    <span class="k">verify</span>: { <span class="k">offset</span>: <span class="s">"&lt; 1e-2"</span> }</pre>
+    <div class="callout c-accent">
+      <span class="ct">Three declarative hooks per step</span>
+      <b>check</b> (<code>requires</code>/PV-range preconditions) · <b>verify</b> (thresholds on the result, or <code>completed</code> for run-only steps) · <b>retry</b> (<code>max_attempts</code> + a <code>relax</code> map that mutates params or verify thresholds between attempts). <code>on_fail</code> decides what happens when the budget is spent.
+    </div>
+  </section>
+
+  <section id="engine">
+    <h2><span class="num">6</span> The engine loop — check → run → verify → retry</h2>
+    <p class="lead">Deterministic control flow, identical semantics to v1's skill loop but in code and keyed off the YAML.</p>
+    <pre><span class="k">for</span> step <span class="k">in</span> workflow.steps:
+    <span class="k">if not</span> check(step, env, results):          <span class="c"># precondition unmet</span>
+        record(step, <span class="s">"skipped"</span>); apply(step.on_fail); <span class="k">continue</span>
+    attempt = <span class="y">0</span>; params = step.params
+    <span class="k">while</span> <span class="k">True</span>:
+        <span class="k">try</span>:
+            X = STEP_HANDLERS[step.type](env, **params)   <span class="c"># RUN</span>
+        <span class="k">except</span> Exception <span class="k">as</span> e:                        <span class="c"># hard error</span>
+            record(step, <span class="s">"error"</span>, e); <span class="k">break</span>              <span class="c"># no retry on crashes</span>
+        verdict = verify(step, X)                         <span class="c"># VERIFY</span>
+        <span class="k">if</span> verdict.ok: record(step, <span class="s">"pass"</span>); <span class="k">break</span>
+        attempt += <span class="y">1</span>
+        <span class="k">if</span> attempt &gt; step.retry.max_attempts:
+            record(step, <span class="s">"fail"</span>, verdict); <span class="k">break</span>          <span class="c"># budget spent</span>
+        params = relax(params, step.retry.relax, verdict) <span class="c"># RETRY</span>
+    <span class="k">if</span> step failed <span class="k">and</span> step.on_fail == <span class="s">"stop"</span>:
+        restore_env_state(env, snapshot); <span class="k">break</span></pre>
+    <div class="callout c-rose">
+      <span class="ct">Error semantics (mirrors v1, made explicit)</span>
+      A <b>hard error</b> (routine raises, or env init fails) is <em>not</em> retried — it's recorded and the step's <code>on_fail</code> policy fires (default <code>pause</code> → surface to operator). A <b>verify failure</b> is retried with relaxed params up to <code>max_attempts</code>; when the budget is spent the step is a <code>fail</code> and <code>on_fail</code> decides stop/pause/continue. On <code>stop</code>/abort the engine calls <code>restore_env_state</code> with the snapshot taken before the workflow began.
+    </div>
+    <p class="mini">Streaming: each step tees a <code>live.jsonl</code> and writes <code>result.json</code> + <code>verdict.json</code>; a top-level <code>workflow.json</code> tracks per-step status so <code>poll_facet_workflow</code> can report progress and a restart can reconnect — exactly the on-disk model v1 already uses.</p>
+  </section>
+
+  <section id="mcp">
+    <h2><span class="num">7</span> MCP surface &amp; the thin skill</h2>
+    <div class="card">
+      <h3 style="margin-top:0">MCP tools (4)</h3>
+      <ul>
+        <li><code>run_facet_workflow(workflow, campaign_name)</code> — accept an inline YAML/dict <em>or</em> a named canned workflow; spawn/attach the worker; start the engine; return a handle.</li>
+        <li><code>poll_facet_workflow(campaign_id, since)</code> — stream new per-step rows (progress, current best, pass/fail).</li>
+        <li><code>facet_workflow_status(campaign_id)</code> — per-step status table + which step is running.</li>
+        <li><code>stop_facet_workflow(campaign_id)</code> — SIGTERM + optional <code>restore_env_state</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">The skill (<code>auto-tune-facet-yaml</code>)</h3>
+      <p>Much thinner than v1 — the control flow is in the engine, not the prose:</p>
+      <ol>
+        <li>Choose a canned workflow (or compose/adjust one from the operator's ask — e.g. "skip beam steering", "emittance only").</li>
+        <li>Call <code>run_facet_workflow</code>; stream <code>poll_facet_workflow</code>; narrate per-phase pass/fail + the running metric.</li>
+        <li>On a paused/failed phase, surface the verdict + dump path and ask the operator (same stop-and-ask contract as v1).</li>
+        <li>Summarize at the end: per-phase status, attempts, final metric, dump paths.</li>
+      </ol>
+      <p class="mini">A <b>library of canned workflows</b> ships alongside: <code>full-bringup.yml</code>, <code>emittance-only.yml</code>, <code>post-tune-6d.yml</code>, plus the new <code>l0_phasing</code> as an opt-in phase once upstream returns real results.</p>
+    </div>
+  </section>
+
+  <section id="compare">
+    <h2><span class="num">8</span> v1 (prose-driven) vs v2 (YAML-driven)</h2>
+    <table>
+      <thead><tr><th></th><th>v1 — /auto-tune-facet</th><th>v2 — /auto-tune-facet-yaml</th></tr></thead>
+      <tbody>
+        <tr><td>Orchestrator</td><td>the skill's prose loop (LLM)</td><td>a YAML document + a deterministic engine</td></tr>
+        <tr><td>MCP tools</td><td>one per stage (<code>run_facet_&lt;stage&gt;</code>)</td><td>one entry (<code>run_facet_workflow</code>) + poll/status/stop</td></tr>
+        <tr><td>Check / verify / retry</td><td>LLM judgment, guided by prose</td><td>declarative in YAML, executed by the engine</td></tr>
+        <tr><td>Reproducibility</td><td>varies run-to-run</td><td>same file → same sequence</td></tr>
+        <tr><td>Reviewable before a shift</td><td>read the skill</td><td>read one YAML</td></tr>
+        <tr><td>New upstream steps</td><td>needs a new MCP tool + skill edit</td><td>add a <code>type</code> — <code>l0_phasing</code>/<code>measure_emittance</code> already map</td></tr>
+        <tr><td>Best for</td><td>interactive, judgment-heavy tuning</td><td>canned, repeatable bring-ups</td></tr>
+      </tbody>
+    </table>
+    <p class="mini">The two coexist: v2 reuses the same routines, env, and verifiers, so keeping v1 costs nothing and gives operators both a hands-on and a one-shot mode.</p>
+  </section>
+
+  <section id="plan">
+    <h2><span class="num">9</span> Build plan (phased)</h2>
+    <div class="callout c-accent">
+      <span class="ct">Implemented, then REDESIGNED — 2026-07-01</span>
+      The first cut (a custom <code>verified_runner</code> engine + persistent-env worker + canned YAMLs) was replaced on operator feedback: (1) the skill should <b>compose</b> the YAML from the request, not run canned files; (2) run through the <b>unified entrance</b> <code>python -m autonomous_control.facet.runner</code> so we keep upstream xopt logging + the combined dump, rather than our own launcher. Now shipped in facet-mcp: <code>runner_bridge.py</code> with 5 MCP tools — <code>check_facet_state</code> (pre-check), <code>run_facet_yaml</code> (spawns the unified entrance into a caller-chosen <code>dump_location</code>), <code>poll_facet_yaml</code>, <code>verify_facet_yaml</code> (reads the runner's combined xopt dump, feasible-best via <code>select_best</code>, applies the existing verifiers), <code>stop_facet_yaml</code>. The <code>auto-tune-facet-yaml</code> skill drives the per-phase loop <b>pre-check → compose YAML → run → verify → rerun</b>. Thin local patch: <code>runner.py</code> guards the machine-only <code>l0_phasing</code>/<code>F2_pytools</code> import so the entrance loads off-network. Validated on s3df (normalize, verify-from-synthetic-dump, spawn/poll plumbing); end-to-end still needs FACET EPICS. v1 untouched.
+    </div>
+    <ol>
+      <li><b>Engine skeleton</b> — <code>verified_runner.py</code> reusing <code>STEP_HANDLERS</code> + <code>create_env</code> + <code>capture/restore_env_state</code>; runs a YAML with a no-op check/verify (parity with the upstream runner) first.</li>
+      <li><b>YAML schema + parser</b> — <code>defaults</code> + <code>steps[]</code> with <code>params/check/verify/retry/on_fail</code>; a validator; per-step-type default policies.</li>
+      <li><b>Verify layer</b> — adapt <code>verifier.py</code> keyed by step <code>type</code>; add <code>completed</code>-style verifiers for run-only steps (<code>schottky</code>, <code>l0_phasing</code>, <code>measure_emittance</code>); fix the <b>laser_steering no-objective</b> case (verify on <code>n_evals</code>/completion, not a finite metric — see the v1 audit).</li>
+      <li><b>Check + retry</b> — precondition gates (<code>requires</code>, PV-range) + the relax engine.</li>
+      <li><b>MCP tools + streaming</b> — the 4 tools + on-disk <code>workflow.json</code>/<code>live.jsonl</code>, wired into the existing worker.</li>
+      <li><b>Skill + canned library</b> — <code>auto-tune-facet-yaml</code> + the starter workflows.</li>
+      <li><b>Validate on the VA</b> — dry-run the canned workflows against the virtual accelerator before the machine.</li>
+    </ol>
+  </section>
+
+  <section id="risks">
+    <h2><span class="num">10</span> Decisions &amp; risks</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th>Decision</th><th>Recommendation</th></tr></thead>
+        <tbody>
+          <tr><td>Extend facet-mcp vs new server</td><td><b>Extend</b> — reuse the worker/env/verifier; the engine is a new loop, not new infra.</td></tr>
+          <tr><td>Reuse <code>runner.run_automatic_workflow</code>?</td><td><b>No</b> (it's fire-and-forget) — but reuse its <code>STEP_HANDLERS</code> map + env helpers; fork the loop to add check/verify/retry.</td></tr>
+          <tr><td>Step-type namespace</td><td>Use the <b>autonomous_control canonical</b> names (AGENT.md) as the YAML <code>type</code>; keep a small alias map to v1's stage names for the shared verifiers.</td></tr>
+          <tr><td>Non-Xopt steps</td><td><code>l0_phasing</code> returns an empty model, <code>measure_emittance</code> returns a measurement — verify by <b>completion</b>, not a metric.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout c-amber">
+      <span class="ct">Risks to watch</span>
+      <b>(1)</b> <code>l0_phasing</code> is still an upstream <em>draft</em> (empty result) — keep it opt-in until it returns data. <b>(2)</b> <code>capture/restore_env_state</code> reliability is now safety-critical (it's the abort path) — test it hard on the VA. <b>(3)</b> the two step-type namespaces (AGENT.md vs facet-mcp stage names) must be reconciled once, centrally. <b>(4)</b> carry over every consistency fix from the v1 audit (the verifiers are shared).
+    </div>
+  </section>
+
+</main>
+
+<footer><div class="wrap">
+  Otter · FACET-II auto-tune v2 — YAML-orchestrated &amp; verified · <b>implemented 2026-06-30</b>. Reuses autonomous_control (AGENT.md/env_utils) + facet-mcp (stage_dispatch/verifier/env_worker).
+</div></footer>
+
+</body>
+</html>

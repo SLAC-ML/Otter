@@ -2,15 +2,15 @@
 name: auto-tune-facet
 description: >
   End-to-end autonomous bring-up of the FACET-II injector beamline,
-  running the 5 canonical stages in sequence (solenoid alignment +
+  running the 6 canonical stages in sequence (solenoid alignment →
   Schottky timing → emittance optimization + matching → beam steering
   → TCAV phasing → energy-spread minimization). Each stage's success
   is verified before moving on; failures trigger a retry with relaxed
   hyperparameters until the per-stage budget is exhausted. Use when
   the operator asks to "auto-tune the injector", "do the morning
-  bring-up", "run the 5-stage sequence", or names any FACET stage
+  bring-up", "run the 6-stage sequence", or names any FACET stage
   explicitly.
-summary: 5-stage autonomous FACET-II injector bring-up with per-stage verify + retry
+summary: 6-stage autonomous FACET-II injector bring-up with per-stage verify + retry
 ---
 
 # Auto-tune the FACET-II injector
@@ -50,7 +50,7 @@ Per stage:
 
 If the user just says "auto-tune the injector" with no other args,
 use sensible defaults: campaign name `<date>-bringup`, default
-thresholds inside the verifiers, all 5 stages, max 2 retries.
+thresholds inside the verifiers, all 6 stages, max 2 retries.
 
 ## The fixed stage order
 
@@ -59,7 +59,7 @@ thresholds inside the verifiers, all 5 stages, max 2 retries.
 2. schottky         (~1 min)   laser-RF T0 timing — REQUIRED after #1
 3. emittance_opt    (~7.5 min) BO over SOLN + QUAD; matching constraint
 4. beam_steering    (~3 min)   extremum-seeking on IN10/LI11 correctors
-5. tcav_phasing     (~7 sec)   BO over TCAV phase
+5. tcav_phasing     (~3 min)   BO over TCAV phase (settle + scan)
 6. energy_spread    (~2 min)   BO over LI10:41 klystron phase
 ```
 
@@ -98,21 +98,32 @@ stages = [
     ("energy_spread",  run_facet_energy_spread,  {}),
 ]
 
-for stage_name, run_tool, retry_overrides in stages:
+for stage_name, run_tool, _ in stages:
     if stage_name in skip_list:
         continue
 
+    # TWO SEPARATE channels — do NOT conflate them:
+    #   overrides  -> run_facet_<stage>(overrides=...)  : ROUTINE knobs
+    #                 (n_steps, config.max_measure, region_fraction, variables…)
+    #   thresholds -> verify_facet_stage(thresholds=...): VERIFIER pass/fail bars
+    #                 (target_emittance, bmag_max, target_norm,
+    #                  min_relative_improvement…)
+    # A relaxed THRESHOLD sent through `overrides` has NO effect (and vice-versa).
+    overrides = {}
+    thresholds = dict(user_overrides.get(stage_name) or {})
+
     attempt = 0
     while attempt <= max_retries:
-        result = run_tool(campaign_id, overrides=current_overrides)
+        result = run_tool(campaign_id, overrides=overrides)           # RUN (routine knobs)
         if not result["ok"]:
-            # worker died, timeout, or unhandled exception — see worker_log
+            # HARD error (worker died, timeout, unhandled exception, or
+            # env-init failure) — do NOT retry; report + stop (see worker_log).
             report_failure(result); break
 
         verdict = verify_facet_stage(
             stage_dir=result["stage_dir"],
             stage_name=stage_name,
-            thresholds=user_overrides.get(stage_name),
+            thresholds=thresholds,                                    # VERIFY (relaxable)
         )
 
         if verdict["ok"]:
@@ -124,8 +135,10 @@ for stage_name, run_tool, retry_overrides in stages:
             ask_user_what_to_do()
             break
 
-        current_overrides = relax(stage_name, current_overrides, verdict)
-        # tell the operator what we're changing and why
+        # RETRY: relax() returns updates for BOTH channels. Route routine knobs
+        # into `overrides` and verifier bars into `thresholds`.
+        overrides, thresholds = relax(stage_name, overrides, thresholds, verdict)
+        # tell the operator which knob you're changing and why
 ```
 
 ### Step 3 — Live monitoring during a slow stage
@@ -161,18 +174,23 @@ Then summarize for the operator:
 
 ## Retry strategy by stage
 
-When verification fails, RELAX the per-stage call's `overrides`
-before the next attempt. Suggested adjustments (the skill's
-judgment, not the tools' hardcoded behavior):
+When verification fails, relax the stage before the next attempt — routing
+each knob to the RIGHT channel: **routine hyperparameters → `overrides`** (the
+`run_facet_<stage>` call), **verifier pass/fail bars → `thresholds`** (the
+`verify_facet_stage` call). A threshold relaxed via `overrides` does nothing.
+Suggested adjustments (the skill's judgment, not the tools' hardcoded behavior):
 
 | Stage | First retry | Second retry |
 |---|---|---|
-| `laser_steering` | bump `n_steps` (in stage script: hardcoded 30 → consider patching) | report to user |
-| `schottky` | bump `config.max_measure` (default 100) → 150 | report — this is BOED, more samples means tighter posterior |
-| `emittance_opt` | relax threshold via `thresholds={'target_emittance': 1.8}` | also relax `bmag_max` to 1.8 |
-| `beam_steering` | bump `n_steps` 100 → 200; loosen `target_value` 1.0 → 2.0 | widen `region_fraction` 0.15 → 0.25 |
-| `tcav_phasing` | bump `n_iterations` (default 10 → 20 inline) — needs patching, otherwise just relax threshold | report to user |
-| `energy_spread` | bump `config.n_steps` 5 → 10 | also relax `min_relative_improvement` 0.3 → 0.15 |
+| `laser_steering` | `overrides`: bump `n_steps` 30 → 50 | report to user |
+| `schottky` | `overrides`: bump `config.max_measure` 100 → 150 | report — BOED, more samples ⇒ tighter posterior |
+| `emittance_opt` | `thresholds`: relax `target_emittance` → 1.8 | also `thresholds`: relax `bmag_max` → 1.8 |
+| `beam_steering` | `overrides`: bump `n_steps` 100 → 200; `thresholds`: relax `target_norm` 1.0 → 2.0 | `overrides`: widen `region_fraction` 0.15 → 0.25 |
+| `tcav_phasing` | `overrides`: bump `n_iterations` 10 → 20 | report to user |
+| `energy_spread` | `overrides`: bump `config.n_steps` 5 → 10 | `thresholds`: relax `min_relative_improvement` 0.3 → 0.15 |
+
+Note: `target_norm` (verifier) is the pass/fail bar for beam_steering — relax
+*that*, not the routine's internal `target_value` early-exit knob.
 
 **Always tell the operator** which knob you're bumping and why
 before launching the retry — verification failure is signal, not
@@ -215,8 +233,8 @@ At end of campaign, present a compact table:
 ```
 Stage              | Pass | Attempts | Final metric
 ─────────────────────────────────────────────────────
-laser_steering    |  ✓   |    1     |  0.0042
-schottky          |  ✓   |    1     |  T0 ≈ -3.2°
+laser_steering    |  ✓   |    1     |  — (completion; BAX, no scalar metric)
+schottky          |  ✓   |    1     |  — (completion; T0 applied to FS_TGT_TIME)
 emittance_opt     |  ✓   |    2     |  1.31 μm  (bmag 1.18)
 beam_steering     |  ✓   |    1     |  0.78
 tcav_phasing      |  ✗   |    3     |  offset 0.045  ← please review

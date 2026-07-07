@@ -1,21 +1,21 @@
 """
 FACET-MCP — autonomous FACET-II injector tuning over MCP.
 
-Wraps the 5-stage bring-up workflow (laser steering → schottky →
+Wraps the 6-stage bring-up workflow (laser steering → schottky →
 emittance → beam steering → tcav phasing → energy spread) as MCP
 tools that the /auto-tune-facet skill drives sequentially.
 
 Architecture
 ------------
 Each campaign owns one long-lived `env_worker` subprocess (separate
-Python interpreter, .facet-venv) that holds a single Badger
+Python interpreter, .venv) that holds a single Badger
 `Environment(interface=Interface())`. The MCP tools talk to the
 worker via a JSON-line FIFO + on-disk result files. State on disk
 means an MCP server restart doesn't lose a running campaign.
 
 Required env vars (set by Otter/launch_acr.sh on ACR):
   BADGER_RESOURCES   → mirrored rroussel tree under AgenticOpt/facet-resources
-  FACET_VENV_PY      → AgenticOpt/.facet-venv/bin/python
+  FACET_VENV_PY      → AgenticOpt/.venv/bin/python
   OTTER_ROOT         → AgenticOpt/Otter
 """
 
@@ -33,6 +33,13 @@ from campaign import (
     send_stage_command as _send_stage_command,
 )
 from verifier import verify_stage as _verify_stage
+from runner_bridge import (
+    run_facet_yaml as _run_facet_yaml,
+    poll_facet_yaml as _poll_facet_yaml,
+    verify_facet_yaml as _verify_facet_yaml,
+    stop_facet_yaml as _stop_facet_yaml,
+    check_facet_state as _check_facet_state,
+)
 
 
 mcp = FastMCP("facet-mcp")
@@ -132,7 +139,7 @@ def run_facet_emittance_opt(
     Optimizes SOLN:IN10:121, QUAD:IN10:121, QUAD:IN10:122 to MINIMIZE
     emittance_mean with constraint min_joint_bmag < 1.5 (matching).
 
-    Reads emittance_measurement_configs/PROF10571.yaml via BADGER_RESOURCES.
+    Reads emittance_measurement_configs/PR10571.yaml via BADGER_RESOURCES.
     """
     return _send_stage_command(
         campaign_id, "emittance_opt", overrides or {}, timeout_s
@@ -148,11 +155,11 @@ def run_facet_beam_steering(
     """
     Stage 3 — downstream beam steering (Extremum-Seeking, ~3 min).
 
-    Minimizes a weighted BPM-norm at PROF571 (default) by adjusting
+    Minimizes a weighted BPM-norm at PR10571 (default) by adjusting
     XCOR:IN10:* / YCOR:IN10:* / LI11:* correctors.
 
     overrides:
-      to_screen_name (str, default 'PROF571')
+      to_screen_name (str, default 'PR10571')
       n_steps (int, default 100)
       target_value (float, default 1.0)
       region_fraction (float, default 0.15)
@@ -165,11 +172,12 @@ def run_facet_beam_steering(
 @mcp.tool()
 def run_facet_tcav_phasing(
     campaign_id: str,
-    timeout_s: float = 120.0,
+    timeout_s: float = 300.0,
     overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
-    Stage 4 — TCAV phasing (Bayesian, ~7 sec but allow margin).
+    Stage 4 — TCAV phasing (Bayesian). Allow several minutes: the routine
+    incurs multiple ~10 s TCAV mode-change settles plus the initial scan.
 
     Minimizes BPM centroid offset relative to TCAV-off baseline.
     Constraint: transmission > min_transmission.
@@ -188,7 +196,7 @@ def run_facet_energy_spread(
     """
     Stage 5 — energy-spread minimization (Bayesian, ~2 min).
 
-    Optimizes KLYS:LI10:41:SFB_PDES to MINIMIZE rms_x at PROF10711
+    Optimizes KLYS:LI10:41:SFB_PDES to MINIMIZE rms_x at PR10711
     (the dispersive screen). Verifies the dipole BEND:IN10:661:BACT
     is in the correct state (0.125) before starting.
     """
@@ -200,13 +208,13 @@ def run_facet_energy_spread(
 @mcp.tool()
 def run_facet_6d_diagnostic(
     campaign_id: str,
-    timeout_s: float = 1800.0,
+    timeout_s: float = 2400.0,
     overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
-    Optional — full 6D phase-space measurement (~30 min).
+    Optional — full 6D phase-space measurement (~30 min; timeout has headroom).
 
-    Quad scans on PROF10571 and PROF10711 with TCAV both off and on.
+    Quad scans on PR10571 and PR10711 with TCAV both off and on.
     Use as a post-tune diagnostic to confirm the final beam.
     """
     return _send_stage_command(
@@ -327,6 +335,79 @@ def poll_facet_stage(
         "n_total": total,
         "rows": rows,
     }
+
+
+# ── v2: unified-entrance YAML driver (the skill composes the YAML) ────
+
+
+@mcp.tool()
+def run_facet_yaml(
+    workflow: Any,
+    dump_location: str = "",
+    name: str = "",
+    reset_env_after: bool = False,
+) -> dict[str, Any]:
+    """
+    Run one composed auto-tune workflow via the UNIFIED ENTRANCE
+    (`python -m autonomous_control.facet.runner`), inheriting its xopt logging +
+    combined dump. The skill composes `workflow` as an AGENT.md step list (a bare
+    list of `{type, <flat params>}`; a v2-style {steps, params, verify, ...} dict
+    is also accepted and normalized to that). All artifacts — the runner log
+    `automatic_workflow_*.log`, the combined dump `automatic_workflow_xopt_*.yaml`,
+    and the composed `workflow.yaml` — land in `dump_location` (a subfolder under
+    the cwd, or any path you pass; defaults to `<cwd>/facet_runs/<name>-<ts>`).
+
+    Runs in the background. Returns {ok, dump_location (the handle), pid, n_steps,
+    workflow}. Stream with poll_facet_yaml; verify with verify_facet_yaml.
+    """
+    return _run_facet_yaml(workflow, dump_location or None, name, reset_env_after)
+
+
+@mcp.tool()
+def poll_facet_yaml(dump_location: str, since_line: int = 0) -> dict[str, Any]:
+    """
+    Tail a run started by run_facet_yaml: new runner-log lines (index ≥ since_line),
+    `running`/`done`, `exit_code`/`succeeded`, and the combined `xopt_dump` path
+    once available. Pass the returned `next_line` back to keep tailing.
+    """
+    return _poll_facet_yaml(dump_location, since_line)
+
+
+@mcp.tool()
+def verify_facet_yaml(
+    dump_location: str,
+    step_type: str,
+    thresholds: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """
+    Verify a finished phase from the runner's combined xopt dump. Extracts the
+    feasible-best metric for `step_type` (constraint-aware via select_best) and
+    applies the existing stage verifier. Returns {verdict, metrics}. `metrics`
+    (objective, best_metric, n_evals, best_row, best_inputs) is ALWAYS returned so
+    you can judge even where the codified verifier is inconclusive. `step_type` is
+    the AGENT.md name (optimize_laser_steering, minimize_injector_emittance, …);
+    `thresholds` overrides the verifier bars (e.g. {target_emittance: 1.8}).
+    """
+    return _verify_facet_yaml(dump_location, step_type, thresholds)
+
+
+@mcp.tool()
+def stop_facet_yaml(dump_location: str) -> dict[str, Any]:
+    """
+    SIGTERM a running phase's runner subprocess. NOTE: the unified entrance does
+    NOT restore the beam on kill — surface that so the operator owns recovery.
+    """
+    return _stop_facet_yaml(dump_location)
+
+
+@mcp.tool()
+def check_facet_state(pvs: list[str] | None = None) -> dict[str, Any]:
+    """
+    Pre-check the machine (READ-ONLY): caget the given PVs (or a small default set)
+    and return their values + which are disconnected. Pass the PVs relevant to the
+    phase you're about to run. Never writes.
+    """
+    return _check_facet_state(pvs)
 
 
 def main() -> None:

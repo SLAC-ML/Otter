@@ -514,7 +514,7 @@ claude_code:
       args: ["{project_root}/services/facet-mcp/server.py"]
       env:
         BADGER_RESOURCES: "${BADGER_RESOURCES:-/home/fphysics/zhezhang/AgenticOpt/facet-resources}"
-        FACET_VENV_PY: "${FACET_VENV_PY:-/home/fphysics/zhezhang/AgenticOpt/.facet-venv/bin/python}"
+        FACET_VENV_PY: "${FACET_VENV_PY:-/home/fphysics/zhezhang/AgenticOpt/.venv/bin/python}"
         OTTER_ROOT: "{project_root}"
         EPICS_CA_ADDR_LIST: "${EPICS_CA_ADDR_LIST:-}"
         EPICS_CA_AUTO_ADDR_LIST: "${EPICS_CA_AUTO_ADDR_LIST:-NO}"
@@ -538,6 +538,25 @@ claude_code:
           - mcp__facet-mcp__run_facet_tcav_phasing
           - mcp__facet-mcp__run_facet_energy_spread
           - mcp__facet-mcp__run_facet_6d_diagnostic
+    # FACET-II unified-entrance YAML runner: compose an AGENT.md workflow and run it
+    # verbatim through `python -m autonomous_control.facet.runner` (see AGENT.md).
+    facet-runner:
+      command: "/home/fphysics/zhezhang/AgenticOpt/.venv/bin/python"
+      args: ["{project_root}/services/facet-runner-mcp/server.py"]
+      env:
+        BADGER_RESOURCES: "${BADGER_RESOURCES:-/home/fphysics/zhezhang/AgenticOpt/facet-resources}"
+        FACET_VENV_PY: "${FACET_VENV_PY:-/home/fphysics/zhezhang/AgenticOpt/.venv/bin/python}"
+        OTTER_ROOT: "{project_root}"
+        EPICS_CA_ADDR_LIST: "${EPICS_CA_ADDR_LIST:-}"
+        EPICS_CA_AUTO_ADDR_LIST: "${EPICS_CA_AUTO_ADDR_LIST:-NO}"
+        PYTHONPATH: "{project_root}/services/facet-runner-mcp"
+      permissions:
+        allow:
+          - mcp__facet-runner__precheck_machine
+          - mcp__facet-runner__poll_facet_workflow
+        ask:
+          - mcp__facet-runner__run_facet_workflow
+          - mcp__facet-runner__stop_facet_workflow
   # servers:                 # Override server settings (example)
   #   my-server:             # Add a custom MCP server
   #     command: "node"

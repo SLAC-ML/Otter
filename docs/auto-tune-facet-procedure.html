@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/auto-tune-facet — Procedure &amp; Consistency Audit</title>
+<style>
+  :root{
+    --ink:#1a2233; --ink-soft:#48526b; --line:#e3e7ef; --bg:#f6f8fb; --card:#ffffff;
+    --accent:#0f766e; --accent-soft:#e6f3f1; --accent-ink:#0b5750;
+    --blue:#2563eb; --blue-soft:#e8effe; --amber:#b45309; --amber-soft:#fdf2e0;
+    --rose:#be123c; --rose-soft:#fdeaef; --violet:#6d28d9; --violet-soft:#f1ebfd;
+    --green:#15803d; --green-soft:#e7f5ec;
+    --mono:"SFMono-Regular",ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box} html{scroll-behavior:smooth}
+  body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--bg);line-height:1.62;font-size:16px}
+  a{color:var(--accent-ink);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  header.hero{background:linear-gradient(135deg,#0f766e 0%,#155e75 55%,#1e3a5f 100%);color:#fff;padding:54px 0 46px}
+  .kicker{font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;opacity:.82;font-weight:600}
+  header.hero h1{font-size:33px;line-height:1.18;margin:12px 0 10px;font-weight:750;letter-spacing:-.01em}
+  header.hero p.sub{font-size:18px;opacity:.95;margin:0;max-width:820px}
+  .meta-row{margin-top:22px;display:flex;flex-wrap:wrap;gap:10px}
+  .pill{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:500}
+  nav.toc{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  nav.toc .wrap{display:flex;flex-wrap:wrap;gap:4px 18px;padding:11px 24px}
+  nav.toc a{font-size:13.5px;color:var(--ink-soft);font-weight:500;padding:3px 0} nav.toc a:hover{color:var(--accent-ink)}
+  main{padding:14px 0 70px} section{margin:40px 0;scroll-margin-top:64px}
+  h2{font-size:24px;font-weight:720;letter-spacing:-.01em;margin:0 0 6px;display:flex;align-items:center;gap:11px}
+  h2 .num{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;border-radius:8px;background:var(--accent-soft);color:var(--accent-ink);font-size:15px;font-weight:700}
+  h3{font-size:17.5px;font-weight:680;margin:24px 0 8px}
+  p{margin:10px 0} .lead{color:var(--ink-soft);font-size:16.5px;margin:4px 0 18px}
+  code{font-family:var(--mono);font-size:.86em;background:#eef1f6;color:#324;padding:1.5px 5px;border-radius:4px;border:1px solid #e2e6ee}
+  strong{font-weight:680} ul,ol{margin:10px 0;padding-left:22px} li{margin:5px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;box-shadow:0 1px 3px rgba(20,30,60,.04)}
+  .card + .card{margin-top:16px}
+  .callout{border-radius:12px;padding:15px 18px;margin:16px 0;border:1px solid;font-size:15px}
+  .callout .ct{font-weight:700;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;display:block}
+  .c-accent{background:var(--accent-soft);border-color:#bfe0db;color:var(--accent-ink)}
+  .c-blue{background:var(--blue-soft);border-color:#cdddfb;color:#1e40af}
+  .c-amber{background:var(--amber-soft);border-color:#f3d8a8;color:#92400e}
+  .c-rose{background:var(--rose-soft);border-color:#f6c9d4;color:#9f1239}
+  .c-green{background:var(--green-soft);border-color:#bfe3cc;color:#15803d}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#eef2f7;font-weight:680;font-size:12.5px} tr:last-child td{border-bottom:none}
+  td code{white-space:nowrap}
+  pre{background:#0f1729;color:#e7ecf5;border-radius:12px;padding:15px 17px;overflow:auto;font-family:var(--mono);font-size:12.5px;line-height:1.6;margin:14px 0}
+  pre .c{color:#7c89a8} pre .k{color:#7dd3fc} pre .g{color:#86efac} pre .r{color:#fca5a5}
+  .arrow{color:var(--accent);font-weight:700}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-family:var(--mono);font-size:12.5px;margin:10px 0}
+  .flow .node{background:var(--accent-soft);color:var(--accent-ink);border:1px solid #bfe0db;border-radius:8px;padding:5px 10px;font-weight:600}
+  .flow .r{background:var(--rose-soft);color:#9f1239;border-color:#f6c9d4}
+  .sev{display:inline-block;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+  .s-block{background:#fdeaef;color:#9f1239;border:1px solid #f6c9d4}
+  .s-high{background:#fdf2e0;color:#92400e;border:1px solid #f3d8a8}
+  .s-med{background:#e8effe;color:#1e40af;border:1px solid #cdddfb}
+  .s-low{background:#eef1f6;color:#48526b;border:1px solid #e2e6ee}
+  .s-ok{background:#e7f5ec;color:#15803d;border:1px solid #bfe3cc}
+  .mini{font-size:13px;color:var(--ink-soft)} .fix{font-size:13px;color:var(--accent-ink)}
+  footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--ink-soft);font-size:13.5px}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">Otter · FACET-II · Skill Audit</div>
+    <h1>/auto-tune-facet — Procedure &amp; Consistency Audit</h1>
+    <p class="sub">How the six-stage injector bring-up actually proceeds — check → run → verify → retry, and its error handling — and where the skill + facet-mcp are (in)consistent with the freshly-pulled autonomous-control / ml-tto code.</p>
+    <div class="meta-row">
+      <span class="pill">audited · 2026-06-30</span>
+      <span class="pill">deps · autonomous-control + ml-tto @ main</span>
+      <span class="pill">method · 8-agent cross-check, file:line evidence</span>
+      <span class="pill">1 blocker · 2 high — all fixed ✓ (2026-06-30)</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc"><div class="wrap">
+  <a href="#loop">1 · The loop</a>
+  <a href="#chain">2 · Per-stage chain</a>
+  <a href="#errors">3 · Error handling</a>
+  <a href="#ref">4 · Stage reference</a>
+  <a href="#findings">5 · Consistency findings</a>
+  <a href="#verdict">6 · Verdict &amp; fixes</a>
+</div></nav>
+
+<main class="wrap">
+
+  <section id="loop">
+    <h2><span class="num">1</span> The procedure at a glance</h2>
+    <p class="lead">The skill drives six stages <b>in a fixed order</b> against <b>one long-lived Badger <code>inj_emit</code> Environment</b> (owned by <code>env_worker</code>). Each stage is the same loop.</p>
+    <div class="flow">
+      <span class="node">precondition (order)</span><span class="arrow">→</span>
+      <span class="node">run_facet_&lt;stage&gt;(overrides)</span><span class="arrow">→</span>
+      <span class="node">verify_facet_stage(thresholds)</span><span class="arrow">→</span>
+      <span class="node">pass? proceed</span><span class="arrow">→</span>
+      <span class="node">fail? relax + retry</span><span class="arrow">→</span>
+      <span class="r">budget spent → report + ASK operator</span>
+    </div>
+    <pre><span class="c"># SKILL.md Step 2 — the per-stage loop (paraphrased)</span>
+<span class="k">for</span> stage <span class="k">in</span> [laser_steering, schottky, emittance_opt, beam_steering, tcav_phasing, energy_spread]:
+    <span class="k">if</span> stage <span class="k">in</span> skip_list: <span class="k">continue</span>
+    attempt = 0
+    <span class="k">while</span> attempt &lt;= max_retries:            <span class="c"># max_retries default 2 → up to 3 runs</span>
+        result = run_tool(campaign_id, overrides=current_overrides)   <span class="c"># RUN</span>
+        <span class="k">if not</span> result["ok"]:                  <span class="c"># HARD ERROR (crash / env-init fail)</span>
+            report_failure(result); <span class="r">break</span>       <span class="c"># → NO retry, stop this stage</span>
+        verdict = verify_facet_stage(result["stage_dir"], stage, thresholds=user_overrides[stage])  <span class="c"># VERIFY</span>
+        <span class="k">if</span> verdict["ok"]: record_pass(); <span class="k">break</span>  <span class="c"># → proceed to next stage</span>
+        attempt += 1
+        <span class="k">if</span> attempt &gt; max_retries:
+            report_persistent_failure(); <span class="r">ask_user_what_to_do()</span>; break   <span class="c"># budget spent → ASK</span>
+        current_overrides = relax(stage, current_overrides, verdict)  <span class="c"># RETRY (relax + rerun)</span></pre>
+    <div class="callout c-accent">
+      <span class="ct">Answering the four questions directly</span>
+      <b>Precondition check?</b> There is no programmatic per-phase "can this run?" gate — ordering is enforced by the skill's <em>fixed sequence + prose rules</em> (e.g. "never skip Schottky right after laser_steering"), plus a few <em>in-routine</em> guards (energy_spread checks the dipole <code>BEND:IN10:661:BACT≈0.125</code>). &nbsp;<b>Run → verify → retry-until-budget → proceed?</b> Yes, exactly as above. &nbsp;<b>Phase throws an error?</b> The worker turns it into <code>result.ok=false</code>; the skill reports it and <em>breaks — no retry</em> (retries are for verify-fail only). &nbsp;<b>Budget exhausted, still failing?</b> The skill calls <code>report_persistent_failure</code> + <code>ask_user_what_to_do</code> and stops — it does <em>not</em> silently continue.
+    </div>
+  </section>
+
+  <section id="chain">
+    <h2><span class="num">2</span> The per-stage chain (what a stage call actually does)</h2>
+    <div class="flow">
+      <span class="node">skill</span><span class="arrow">→</span>
+      <span class="node">run_facet_&lt;stage&gt; (server.py)</span><span class="arrow">→</span>
+      <span class="node">FIFO cmd (campaign.py)</span><span class="arrow">→</span>
+      <span class="node">env_worker (subprocess)</span><span class="arrow">→</span>
+      <span class="node">stage_dispatch._run_&lt;stage&gt;</span><span class="arrow">→</span>
+      <span class="node">autonomous_control.facet.&lt;fn&gt;</span>
+    </div>
+    <div class="card">
+      <ol>
+        <li>The MCP tool forwards <code>overrides</code> to <code>campaign.send_stage_command</code>, which drops a JSON command on the worker's FIFO and blocks until a <code>done.flag</code> + <code>result.json</code> appear (or <code>timeout_s</code>).</li>
+        <li><code>env_worker</code> runs the stage <b>synchronously</b> in the unified <code>.venv</code>. <code>stage_dispatch._run_&lt;stage&gt;(env, sd, params)</code> imports the routine, calls it, and extracts <code>(best_inputs, best_metric, dump, extras)</code> via <code>_xopt_best(X, metric_name)</code>.</li>
+        <li><code>_xopt_best</code>: if the routine's VOCS has an <b>objective</b>, use it; if not, fall through to the last data row with <code>best_metric = NaN</code>. (This split is the source of finding&nbsp;#1.)</li>
+        <li>The worker writes <code>result.json</code> (ok / best_inputs / best_metric / extras) + drops <code>done.flag</code>; on any exception it writes <code>ok=false</code> + a traceback instead.</li>
+        <li><code>verify_facet_stage</code> applies the per-stage criterion in <code>verifier.py</code> to <code>result.json</code>.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="errors">
+    <h2><span class="num">3</span> Error handling — two distinct paths</h2>
+    <div class="card">
+      <p><strong>Path A — hard error</strong> (the routine raises, or the Environment fails to import/instantiate): <code>env_worker._run_stage</code> catches it, writes <code>result.json</code> with <code>ok=false</code> + traceback, drops <code>done.flag</code>. The skill sees <code>result.ok=false</code> → <code>report_failure(result)</code> → <b>break (no retry)</b>. This matches the skill's own anti-pattern note: an <code>"environment init failed"</code> result means surface the <code>worker_log</code> and stop — no retry fixes EPICS connectivity or a missing PV. A worker death or <code>timeout_s</code> overrun lands on the same path.</p>
+      <p><strong>Path B — verify failure</strong> (<code>result.ok=true</code> but the verdict is not ok): increment attempt, relax overrides, rerun — until <code>attempt &gt; max_retries</code> (default 2), then <code>report_persistent_failure</code> + <code>ask_user_what_to_do</code> + break. The worker (and its long-lived Environment) is <b>kept alive</b> across stages and retries — it is not SIGTERM'd between stages.</p>
+    </div>
+    <div class="callout c-green">
+      <span class="ct">Structurally consistent</span>
+      The two-path control flow (hard-error → stop; verify-fail → bounded retry → ask) is faithfully implemented across the skill, <code>campaign.py</code>, and <code>env_worker.py</code>. The problem is not the shape of the loop — it's the <em>retry mechanism</em> and one <em>always-failing verifier</em> (below).
+    </div>
+  </section>
+
+  <section id="ref">
+    <h2><span class="num">4</span> Stage reference (as implemented, latest deps)</h2>
+    <table>
+      <thead><tr><th>Stage</th><th>Routine (autonomous_control)</th><th>Objective?</th><th>Verifier pass criterion</th><th>Retry knob (skill)</th></tr></thead>
+      <tbody>
+        <tr><td><code>laser_steering</code></td><td><code>optimize_laser_steering</code> (BAX)</td><td><b>none</b> (BAX)</td><td>n_evals≥30 <b>AND</b> finite best_metric <span class="sev s-block">bug</span></td><td>n_steps 30→50</td></tr>
+        <tr><td><code>schottky</code></td><td><code>optimize_schottky</code> (BOED)</td><td>none</td><td>ran cleanly (<code>result.ok</code>)</td><td>config.max_measure 100→150</td></tr>
+        <tr><td><code>emittance_opt</code></td><td><code>minimize_injector_emittance</code></td><td><code>emittance_mean</code> + constraint <code>min_joint_bmag</code></td><td>emittance_mean&lt;1.5 <b>AND</b> min_joint_bmag&lt;1.5</td><td>relax target/bmag <span class="sev s-high">inert</span></td></tr>
+        <tr><td><code>beam_steering</code></td><td><code>optimize_alignment</code> (ES)</td><td><code>norm</code></td><td>norm&lt;1.0 (<code>target_norm</code>)</td><td>n_steps↑, target_value↑ <span class="sev s-med">wrong knob</span></td></tr>
+        <tr><td><code>tcav_phasing</code></td><td><code>tcav_phasing</code></td><td><code>offset</code></td><td>offset&lt;1e-2</td><td>n_iterations 10→20</td></tr>
+        <tr><td><code>energy_spread</code></td><td><code>minimize_energy_spread</code></td><td><code>rms_x</code></td><td>rms_x&lt;target <b>OR</b> ≥30% reduction</td><td>config.n_steps↑, relax min_rel <span class="sev s-high">inert</span></td></tr>
+      </tbody>
+    </table>
+    <p class="mini">Screen names are correctly <code>PR10571</code>/<code>PR10711</code> across server.py + stage_dispatch (post Phase-D). A 7th tool, <code>6d_diagnostic</code>, is a standalone post-tune measurement, not part of the sequence.</p>
+  </section>
+
+  <section id="findings">
+    <h2><span class="num">5</span> Consistency findings</h2>
+    <p class="lead">Verified against the freshly-pulled deps with file:line evidence. Ordered by severity.</p>
+
+    <div class="card">
+      <h3 style="margin-top:0"><span class="sev s-block">blocker</span> &nbsp;laser_steering can never pass verification</h3>
+      <p>The BAX routine builds its VOCS with <b>observables only</b>, and the <code>BaxGenerator</code> hard-asserts <code>n_objectives==0</code>. So <code>_xopt_best(X)</code> (called with no <code>metric_name</code>) skips both objective branches and returns <code>best_metric = NaN</code>. But <code>_verify_laser_steering</code> requires a <b>finite</b> metric → it fails on <em>every</em> attempt, even for a physically successful alignment. The n_evals≥30 gate passes (~34 evals); the retry (bump n_steps) only adds evals and never touches the NaN. <b>The skill's own example table showing "laser_steering ✓ 0.0042" is impossible.</b></p>
+      <p class="mini"><b>Evidence:</b> <code>laser_steering.py:201-204,373-376</code> (no objectives) · <code>stage_dispatch.py:115,96</code> (<code>_xopt_best(X)</code> → NaN) · <code>verifier.py:64-65</code> (finite-check fail).</p>
+      <p class="fix"><b>Fix:</b> make <code>_verify_laser_steering</code> pass on completion + n_evals (mirror the schottky verifier), <em>or</em> have <code>_run_laser_steering</code> compute a real scalar (e.g. the BPM-norm <code>√(X²+Y²)</code>, already in <code>X.data</code>) as <code>best_metric</code>.</p>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0"><span class="sev s-high">high</span> &nbsp;<code>_xopt_best</code> unpacks <code>select_best</code> in the wrong order → emittance ignores its feasibility constraint</h3>
+      <p><code>_xopt_best</code> does <code>score, idx, inputs = select_best(X.vocs, X.data)</code>, but xopt's <code>select_best</code> returns <code>(index, value, params)</code>. So <code>X.data.iloc[idx]</code> indexes with a value array and raises — swallowed by the bare <code>except</code>, making the constraint-aware branch <b>dead code</b>. For single-objective, no-constraint stages (beam / tcav / energy) it harmlessly falls back to the objective-column min. But <b>emittance</b> is the one stage with a VOCS <em>constraint</em> (<code>min_joint_bmag&lt;1.5</code>): the fallback picks the <b>unconstrained</b> <code>emittance_mean.idxmin()</code>, so a run whose best <em>feasible</em> point is fine can be reported at an <em>infeasible</em> lower-emittance point and spuriously fail.</p>
+      <p class="mini"><b>Evidence:</b> <code>stage_dispatch.py:82</code> vs <code>xopt/vocs.py</code> <code>select_best → (index, value, params)</code>; <code>stage_dispatch.py:88-96</code> fallback; <code>emittance_opt.py:96-98</code> (objective + constraint).</p>
+      <p class="fix"><b>Fix:</b> unpack as <code>idx, val, inputs = select_best(...)</code>; set <code>best_metric=float(val[0])</code> and compute <code>extras.min_joint_bmag</code> at that <em>same</em> index (see related medium below).</p>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0"><span class="sev s-high">high</span> &nbsp;Threshold-relaxation retries are inert (never reach the verifier)</h3>
+      <p>The skill's retry table relaxes <b>verifier thresholds</b> (<code>target_emittance</code>, <code>bmag_max</code>, <code>target_norm</code>, <code>min_relative_improvement</code>). But the Step-2 loop feeds <code>relax()</code> output only into <code>run_tool(overrides=…)</code> (routine params), while <code>verify_facet_stage(thresholds=…)</code> is always called with a <b>fixed</b> <code>user_overrides[stage]</code>. So those relaxations reach neither the routine (which ignores the unknown keys) nor the verifier — the "relaxed" emittance / energy_spread / beam_steering threshold retries re-run with an <b>identical pass bar</b> and reproduce the same verdict.</p>
+      <p class="mini"><b>Evidence:</b> <code>SKILL.md:107</code> (overrides=current_overrides), <code>:115</code> (verify thresholds=user_overrides fixed), <code>:127,172,175</code> (relax routes only to overrides).</p>
+      <p class="fix"><b>Fix:</b> split <code>relax()</code> into <em>routine knobs</em> → <code>run_tool(overrides=…)</code> and <em>verifier thresholds</em> → a mutable per-stage <code>thresholds</code> dict threaded into each <code>verify_facet_stage</code> call.</p>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0"><span class="sev s-med">medium</span> &nbsp;Three smaller mismatches</h3>
+      <ul>
+        <li><b>beam_steering relaxes the wrong knob.</b> The retry bumps <code>target_value</code> 1.0→2.0, but that is the routine's internal early-<em>return</em> threshold, not the verifier's <code>target_norm</code>. Raising it makes the routine stop <em>sooner</em> while the verifier still demands <code>norm&lt;1.0</code> — the "relaxed" retry is <em>more</em> likely to fail. <span class="mini">(<code>alignment_opt_es.py:224</code>, <code>verifier.py:117</code>)</span></li>
+        <li><b>emittance bmag row mismatch.</b> <code>extras.min_joint_bmag</code> is taken at <code>emittance_mean.idxmin()</code>, independent of the best row — so the verifier can compare an emittance and a bmag from <em>different</em> points. <span class="mini">(<code>stage_dispatch.py:158-161</code>)</span></li>
+        <li><b>Tight timeouts.</b> <code>6d_diagnostic</code> tool timeout (1800s) equals its nominal duration; <code>tcav_phasing</code> (120s) is tight given the routine's 10s TCAV state-change settles. <span class="mini">(<code>server.py:165-214</code>, <code>tcav_phasing.py</code>)</span></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0"><span class="sev s-low">low</span> &nbsp;Prose staleness &amp; polish</h3>
+      <ul>
+        <li><b>"5-stage" vs 6.</b> The skill (and <code>server.py</code>'s docstring, numbered 1a/1b/2–5) call it a "5-stage" bring-up, but the fixed order lists <b>6</b> tuning stages. Rewrite as 6 (+ optional 6d). <span class="mini">(<code>SKILL.md:4-5,11,13,53</code>; <code>server.py:4-6</code>)</span></li>
+        <li><b>Impossible schottky example.</b> The end-of-campaign table shows schottky "T0 ≈ -3.2°", but the fitted T0 is applied internally to <code>OSC:LT10:20:FS_TGT_TIME</code> and never surfaced (best_metric is NaN). Benign (verifier ignores it) but misleading. <span class="mini">(<code>SKILL.md:219</code>)</span></li>
+        <li><b>tcav "~7 sec" is optimistic</b> — realistically minutes given TCAV settles + scans. <span class="mini">(<code>SKILL.md:61</code>)</span></li>
+        <li><b>schottky headless plotting.</b> <code>config['visualize']</code> defaults True (<code>plt.show()</code>); relies on a non-interactive backend in the worker — safer to <code>setdefault('visualize', False)</code>. <span class="mini">(<code>auto_schottky.py:37</code>)</span></li>
+        <li><b>get_local_region shim comment is stale</b> (xopt 3.1.2 has it natively in <code>xopt.vocs</code>; the shim is a harmless no-op). <span class="mini">(<code>stage_dispatch.py:52-72</code>)</span></li>
+        <li><b>Operator note (physics):</b> schottky now toggles RF feedback + Faraday cup and <em>unconditionally</em> restores them; the gun-phase mapping changed sign/offset; TCAV is driven to amplitude 0.3. Confirm these match the current machine convention before a live run.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="verdict">
+    <h2><span class="num">6</span> Verdict &amp; recommended fixes</h2>
+    <div class="callout c-amber">
+      <span class="ct">Bottom line</span>
+      The <b>procedure's shape is sound and consistent</b> with the deps — fixed order, one long-lived env, run→verify→bounded-retry→ask, and the correct two-path error handling. But three <b>correctness defects</b> would bite a real bring-up: (1) laser_steering <em>always</em> fails verification, so the very first stage stalls the campaign; (2) emittance selection ignores its feasibility constraint; (3) every threshold-relaxation retry is a no-op. None are stale-name issues (Phase-D naming is clean) — they are logic bugs in the verify/retry plumbing.</p>
+    </div>
+    <div class="callout c-green">
+      <span class="ct">Fixes applied — 2026-06-30</span>
+      All six items below were implemented in facet-mcp + the skill and validated: unit tests confirm emittance now selects the <em>feasible</em> best (1.30 over the infeasible 1.10) and laser_steering passes on completion; the combined env + 7-routine import smoke stays green. Changes are in Otter only (no upstream deps touched).
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>Fix</th><th>Where</th><th>Sev</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>laser_steering verifier: pass on completion + n_evals (or emit a real scalar metric)</td><td><code>verifier.py</code> / <code>stage_dispatch.py</code></td><td><span class="sev s-block">blocker</span></td></tr>
+        <tr><td>2</td><td>Fix <code>select_best</code> unpack order; compute bmag at the selected row</td><td><code>stage_dispatch.py:_xopt_best</code></td><td><span class="sev s-high">high</span></td></tr>
+        <tr><td>3</td><td>Route relaxed <em>thresholds</em> into <code>verify_facet_stage</code>; separate from routine overrides</td><td><code>SKILL.md</code> Step-2 loop</td><td><span class="sev s-high">high</span></td></tr>
+        <tr><td>4</td><td>beam_steering retry: relax <code>target_norm</code>, not <code>target_value</code></td><td><code>SKILL.md</code> retry table</td><td><span class="sev s-med">medium</span></td></tr>
+        <tr><td>5</td><td>Raise 6d / tcav tool timeouts</td><td><code>server.py</code></td><td><span class="sev s-med">medium</span></td></tr>
+        <tr><td>6</td><td>Prose: 6-stage framing, schottky/tcav examples, visualize=False, shim comment</td><td><code>SKILL.md</code> / <code>server.py</code></td><td><span class="sev s-low">low</span></td></tr>
+      </tbody>
+    </table>
+    <p class="mini">All fixes are in Otter's own facet-mcp + skill (not the upstream deps), so they can land without touching autonomous-control. Recommended order: #1 → #2 → #3 (unblock + correctness), then #4–#6.</p>
+  </section>
+
+</main>
+
+<footer><div class="wrap">
+  Otter · /auto-tune-facet procedure &amp; consistency audit · 2026-06-30 · verified against autonomous-control + ml-tto @ main via an 8-agent cross-check. Findings cite file:line in Otter/services/facet-mcp + autonomous-control.
+</div></footer>
+
+</body>
+</html>

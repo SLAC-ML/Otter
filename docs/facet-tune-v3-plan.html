@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FACET-II Auto-Tune v3 — One Skill, One MCP, the Runner API (Plan)</title>
+<style>
+  :root{
+    --ink:#1a2233; --ink-soft:#48526b; --line:#e3e7ef; --bg:#f6f8fb; --card:#ffffff;
+    --accent:#0f766e; --accent-soft:#e6f3f1; --accent-ink:#0b5750;
+    --blue:#2563eb; --blue-soft:#e8effe; --amber:#b45309; --amber-soft:#fdf2e0;
+    --rose:#be123c; --rose-soft:#fdeaef; --violet:#6d28d9; --violet-soft:#f1ebfd;
+    --green:#15803d; --green-soft:#e7f5ec;
+    --mono:"SFMono-Regular",ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--bg);line-height:1.62;font-size:16px}
+  a{color:var(--accent-ink);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  header.hero{background:linear-gradient(135deg,#0f766e 0%,#155e75 55%,#2563eb 100%);color:#fff;padding:54px 0 46px}
+  .kicker{font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;opacity:.82;font-weight:600}
+  header.hero h1{font-size:33px;line-height:1.18;margin:12px 0 10px;font-weight:750;letter-spacing:-.01em}
+  header.hero p.sub{font-size:18px;opacity:.95;margin:0;max-width:840px}
+  .meta-row{margin-top:22px;display:flex;flex-wrap:wrap;gap:10px}
+  .pill{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:500}
+  nav.toc{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  nav.toc .wrap{display:flex;flex-wrap:wrap;gap:4px 18px;padding:11px 24px}
+  nav.toc a{font-size:13.5px;color:var(--ink-soft);font-weight:500;padding:3px 0}
+  nav.toc a:hover{color:var(--accent-ink)}
+  main{padding:14px 0 70px}
+  section{margin:40px 0;scroll-margin-top:64px}
+  h2{font-size:24px;font-weight:720;letter-spacing:-.01em;margin:0 0 6px;display:flex;align-items:center;gap:11px}
+  h2 .num{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;border-radius:8px;background:var(--accent-soft);color:var(--accent-ink);font-size:15px;font-weight:700}
+  h3{font-size:17.5px;font-weight:680;margin:24px 0 8px}
+  p{margin:10px 0} .lead{color:var(--ink-soft);font-size:16.5px;margin:4px 0 18px}
+  code{font-family:var(--mono);font-size:.875em;background:#eef1f6;color:#324;padding:1.5px 5px;border-radius:4px;border:1px solid #e2e6ee}
+  strong{font-weight:680} ul,ol{margin:10px 0;padding-left:22px} li{margin:5px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;box-shadow:0 1px 3px rgba(20,30,60,.04)}
+  .card + .card{margin-top:16px}
+  .callout{border-radius:12px;padding:15px 18px;margin:16px 0;border:1px solid;font-size:15px}
+  .callout .ct{font-weight:700;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;display:block}
+  .c-accent{background:var(--accent-soft);border-color:#bfe0db;color:var(--accent-ink)}
+  .c-blue{background:var(--blue-soft);border-color:#cdddfb;color:#1e40af}
+  .c-amber{background:var(--amber-soft);border-color:#f3d8a8;color:#92400e}
+  .c-rose{background:var(--rose-soft);border-color:#f6c9d4;color:#9f1239}
+  .c-violet{background:var(--violet-soft);border-color:#ddd0f7;color:#5b21b6}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14.5px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:10px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#eef2f7;font-weight:680;font-size:13px} tr:last-child td{border-bottom:none}
+  pre{background:#0f1729;color:#e7ecf5;border-radius:12px;padding:15px 17px;overflow:auto;font-family:var(--mono);font-size:12.5px;line-height:1.6;margin:14px 0}
+  pre .c{color:#7c89a8} pre .k{color:#c4b5fd} pre .s{color:#86efac} pre .y{color:#fcd34d}
+  .arrow{color:var(--accent);font-weight:700}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;margin:10px 0}
+  .flow .node{background:var(--accent-soft);color:var(--accent-ink);border:1px solid #bfe0db;border-radius:8px;padding:5px 10px;font-weight:600}
+  .flow .r{background:var(--rose-soft);color:#9f1239;border-color:#f6c9d4}
+  .flow .b{background:var(--blue-soft);color:#1e40af;border-color:#cdddfb}
+  .tag{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:650}
+  .t-new{background:var(--violet-soft);color:var(--violet)} .t-reuse{background:var(--green-soft);color:var(--green)}
+  .t-retire{background:var(--rose-soft);color:var(--rose)}
+  .t-allow{background:var(--green-soft);color:var(--green)} .t-ask{background:var(--amber-soft);color:var(--amber)}
+  .mini{font-size:13px;color:var(--ink-soft)}
+  footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--ink-soft);font-size:13.5px}
+  .badge{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--violet);background:var(--violet-soft);border:1px solid #ddd0f7;border-radius:6px;padding:2px 7px}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">Otter · FACET-II · Design Plan <span class="badge" style="color:#fff;background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3)">proposal · v3 · rev 2</span></div>
+    <h1>Auto-Tune v3 — One Skill, One MCP, the Runner API</h1>
+    <p class="sub">Replace both existing FACET paths (<code>facet-mcp</code> v1 and <code>facet-runner</code> v2) with a single minimal pair: a <b>facet-tune</b> MCP server that drives autonomous-control's <code>run_automatic_workflow()</code> <em>API</em>, and a <b>facet-tune</b> skill that composes AGENT.md step YAML from the operator's request. Adds the piece both predecessors lacked: first-class, operator-facing machine <b>snapshot / restore</b>.</p>
+    <div class="meta-row">
+      <span class="pill">status · PROPOSAL (2026-07-01, rev 2 after 3-lens adversarial review)</span>
+      <span class="pill">source of truth · autonomous-control code signatures (ACR-updated) + AGENT.md</span>
+      <span class="pill">tools · run / check / snapshot / restore / stop</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc"><div class="wrap">
+  <a href="#goal">1 · Goal</a>
+  <a href="#lessons">2 · v1/v2 lessons</a>
+  <a href="#arch">3 · Architecture</a>
+  <a href="#tools">4 · MCP tools</a>
+  <a href="#driver">5 · Worker driver</a>
+  <a href="#snapshot">6 · Snapshot &amp; restore</a>
+  <a href="#skill">7 · The skill</a>
+  <a href="#deploy">8 · Wiring &amp; deployment</a>
+  <a href="#plan">9 · Build plan</a>
+  <a href="#decisions">10 · Decisions</a>
+</div></nav>
+
+<main class="wrap">
+
+  <section id="goal">
+    <h2><span class="num">1</span> Goal &amp; scope</h2>
+    <p class="lead">One skill + one MCP server that does exactly what autonomous-control's <code>AGENT.md</code> describes — no more.</p>
+    <div class="card">
+      <p>The skill must be able to:</p>
+      <ul>
+        <li><strong>Run a single procedure</strong> — one step in a YAML (e.g. "run TCAV phasing with scan range 80–100").</li>
+        <li><strong>Run a chained procedure</strong> — multiple steps in one YAML (e.g. the updated <code>start_to_end.yml</code> sequence).</li>
+        <li><strong>Parse the operator's request</strong> — extract step params/fields and unified-runner arguments, compose the correct step list, and launch it through the runner.</li>
+        <li><strong>Recover the machine</strong> — on operator request or after a mid-procedure error, restore the pre-run machine state, per AGENT.md's <code>capture_env_state</code> / <code>restore_env_state</code> guidance.</li>
+      </ul>
+    </div>
+    <div class="callout c-violet">
+      <span class="ct">What changes vs today</span>
+      <span class="tag t-retire">retire</span> <code>facet-mcp</code> (v1, ~1,400 LOC across 5 modules: campaign FIFO worker, stage dispatch, verifiers) and <code>facet-runner</code> (v2, CLI shell-out, no snapshot/restore) plus the skills <code>/auto-tune-facet</code> and <code>/auto-tune-facet-yaml</code>.
+      <span class="tag t-new">new</span> one server <code>facet-tune</code> (~400 LOC target) + one skill <code>/facet-tune</code>. Both old paths stay untouched until v3 is validated on the ACR, then are removed in one cleanup pass.
+    </div>
+  </section>
+
+  <section id="lessons">
+    <h2><span class="num">2</span> What v1 and v2 taught us</h2>
+    <p class="lead">v3 is not a rewrite from scratch — it is v2's surface, upgraded with v1's two genuinely load-bearing ideas, minus everything else.</p>
+    <table>
+      <thead><tr><th>Lesson</th><th>Where it came from</th><th>What v3 does</th></tr></thead>
+      <tbody>
+        <tr><td><b>Runner args are never step keys.</b> A stray <code>logging_level:</code> inside a step crashes the routine with an unexpected-kwarg <code>TypeError</code>.</td><td>v2's composed-TCAV failure</td><td>Keep v2's <code>_normalize()</code>: strip runner/orchestration keys from every step, report what was stripped.</td></tr>
+        <tr><td><b>Run in a separate process, not in the server.</b> <code>run_automatic_workflow()</code> calls <code>logging.basicConfig()</code> (global), imports torch, holds EPICS channels, and runs for hours.</td><td>v1's env_worker + v2's spawn</td><td>Per-run worker subprocess (own session id → killable as a group), spawned by the server; server stays a thin file-based poller.</td></tr>
+        <tr><td><b>Structured status beats log-scraping.</b> v2 infers success from an exit-code file and raw log lines only.</td><td>v1's <code>result.json</code>/<code>done.flag</code></td><td>Driver writes <code>status.json</code> at every transition (§5 state machine, with traceback on failure); check tool merges it with parsed runner-log progress.</td></tr>
+        <tr><td><b>Recovery exists at step level, but not for the operator.</b> Every routine is wrapped in <code>@restore_on_error</code> (<code>optimization_utils.py</code>): it captures <code>env.variables</code> at <em>step start</em> and writes them back if the step <em>raises</em>. Nothing covers a killed process (no <code>finally</code> runs on SIGKILL-after-TERM), raw-caput side effects, or "put it back to before the whole chain".</td><td>gap in both v1 and v2</td><td>First-class <code>snapshot_machine</code> / <code>restore_machine</code> tools + automatic pre-run snapshot in the driver, layered <em>on top of</em> the routines' own step-level restore (§6 spells out the interaction).</td></tr>
+        <tr><td><b>Persistent env workers are accidental complexity.</b> FIFO command loops, lazy singletons, campaign state machines — none needed when machine state lives in EPICS, not in the env object.</td><td>v1</td><td>No persistent worker. Each run/snapshot/restore creates its own env; PV values are the only state that matters.</td></tr>
+        <tr><td><b>Use the operator's numbers.</b> Invented ranges produce routine errors, not better guesses.</td><td>v2 skill</td><td>Carried into the v3 skill, with one refinement: unstated params fall back to the <em>canonical workflow values</em> where those differ from code defaults (§7 — the TCAV trap).</td></tr>
+      </tbody>
+    </table>
+    <div class="callout c-blue">
+      <span class="ct">Ground truth just moved — fetched from the ACR 2026-07-01</span>
+      The autonomous-control repo was updated on the FACET ACR and fetched back to s3df. Relevant to this design: <b>(1)</b> <code>start_to_end.yml</code> is now the canonical 6-step chain — laser steering → <b>Schottky</b> → alignment → <b>energy spread</b> → emittance → TCAV phasing (energy spread moved before emittance); <b>(2)</b> <code>tcav_phasing</code> gained operator-relevant params (<code>amplitude_tolerance</code>, <code>phase_tolerance</code>, <code>n_measurement_shots</code>, <code>upstream/downstream_bpm_name</code>), and <code>start_to_end.yml</code> <b>pins machine-realistic values</b> — <code>max_scan_range: [80,100]</code>, <code>tcav_on_amplitude: 4.0</code> — while the <em>code defaults remain</em> <code>0.3</code> / <code>[-10,10]</code>; the skill must never silently fall back to those code defaults (§7); <b>(3)</b> routines now manage their own screens (emittance inserts PR10571; e-spread inserts PR10711 / retracts PR10571 <em>before</em> its dipole check); <b>(4)</b> <code>visualize: False</code> defaults for headless runs; <b>(5)</b> Schottky disables feedbacks via raw <code>epics.caput</code> at start (<code>KLYS:LI10:31:SFB_PDIS=0</code>, <code>SIOC:SYS1:ML03:AO502=0</code>, FCUP in) and re-enables them only in a <code>finally</code> — a killed step leaves them off (§6). AGENT.md itself was <em>not</em> updated upstream — the v3 skill's parameter table is generated from the <b>code signatures</b>, with AGENT.md as the narrative reference. Sync direction is now one-way: <code>acr_manage.sh</code> excludes autonomous-control from pushes; <code>acr_manage.sh fetch</code> pulls ACR edits back (with a §9 post-fetch checklist).
+    </div>
+  </section>
+
+  <section id="arch">
+    <h2><span class="num">3</span> Architecture</h2>
+    <p class="lead">Three layers, one direction of control. The API is the entrance; the subprocess is only an isolation boundary around it.</p>
+    <div class="flow">
+      <span class="node b">skill /facet-tune — compose steps</span><span class="arrow">→</span>
+      <span class="node">MCP facet-tune — 5 tools</span><span class="arrow">→</span>
+      <span class="node">worker driver.py (subprocess, cwd = run dir)</span><span class="arrow">→</span>
+      <span class="node">run_automatic_workflow(workflow, env, ...)</span><span class="arrow">→</span>
+      <span class="node r">EPICS / machine</span>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Why the API (and still a subprocess)</h3>
+      <p>The operator's requirement is to stop composing <code>python -m …</code> bash commands in the skill. In v3 the <em>MCP server</em> owns invocation, and the worker calls <code>run_automatic_workflow()</code> <b>as a Python API</b> — which v2's CLI shell-out could not do. That buys three things the CLI can't provide:</p>
+      <ul>
+        <li><b>Pre-run snapshot with the same env object</b> — the driver calls <code>create_env()</code> once, captures state, then hands that env to <code>run_automatic_workflow(workflow, env=env, …)</code>. No second env construction, no snapshot/run race.</li>
+        <li><b>Structured outcome</b> — the driver wraps setup <em>and</em> the run in try/except and writes <code>status.json</code> with the real exception + traceback, instead of divining failure from an exit code.</li>
+        <li><b>Optional in-driver recovery</b> — with the env and the snapshot both in hand, <code>restore_on_error: true</code> is a small, well-defined except-branch (§5, §6).</li>
+      </ul>
+      <p>It stays a <b>subprocess</b> (not a thread in the MCP server) because the runner reconfigures global logging, pins torch threads, holds CA channels for hours, and must be killable — <code>start_new_session=True</code> + SIGTERM to the process group, exactly v2's proven spawn recipe. The MCP server itself never imports autonomous_control, torch, or epics; it only writes files, spawns, and reads files. If Claude Code restarts mid-run, the run keeps going and <code>check_workflow</code> reattaches from the run directory — the handle is a path, not an in-memory object.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Run directory = the run's identity</h3>
+      <pre><span class="c"># &lt;FACET_RUNS_ROOT&gt;/&lt;name&gt;-&lt;YYYY-MM-DD-HHMMSS&gt;/   (or operator-chosen dump_location)</span>
+steps.yaml                      <span class="c"># composed AGENT.md step list (normalized)</span>
+driver_opts.json                <span class="c"># action, snapshot_before, restore_on_error, reset_env_after, logging_level</span>
+snapshot.json                   <span class="c"># pre-run machine state + provenance (§6 schema)</span>
+status.json                     <span class="c"># {state, pid, hostname, pid_start_time, started_at, error?, traceback?, restore_report?}</span>
+driver.log                      <span class="c"># worker stdout/stderr (spawn errors, snapshot log) — driver NEVER touches the root logger</span>
+automatic_workflow_&lt;ts&gt;.log     <span class="c"># the runner's own log (cwd = run dir, so it lands here)</span>
+automatic_workflow_xopt_&lt;ts&gt;.yaml  <span class="c"># the runner's combined Xopt dump (dump_location = run dir)</span></pre>
+      <p class="mini">Everything the check tool, the skill, and post-mortems need is in one folder. <code>run_id</code> is simply this directory path — stable across server restarts. Every launch (including custom <code>dump_location</code>) is also appended to <code>&lt;FACET_RUNS_ROOT&gt;/registry.jsonl</code>, so the single-run lock and the recent-runs listing see <em>all</em> runs, wherever they live.</p>
+    </div>
+  </section>
+
+  <section id="tools">
+    <h2><span class="num">4</span> The MCP surface — five tools</h2>
+    <p class="lead">The operator asked for run / snapshot-restore / monitor. Stop is required for recovery (you can't restore around a still-running process). Nothing else.</p>
+    <table>
+      <thead><tr><th>Tool</th><th>Args</th><th>Returns</th><th>Permission</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>run_workflow</code></td>
+          <td><code>steps</code> (YAML string / list / single step dict), <code>run_name</code>, <code>dump_location</code> (optional), <code>reset_env_after=false</code>, <code>logging_level="INFO"</code>, <code>snapshot_before=true</code>, <code>restore_on_error=false</code></td>
+          <td><code>{ok, run_dir, pid, steps (normalized), stripped, snapshot_pvs}</code></td>
+          <td><span class="tag t-ask">ask</span> — writes PVs</td>
+        </tr>
+        <tr>
+          <td><code>check_workflow</code></td>
+          <td><code>run_dir</code> (optional — omitted: list recent runs from the registry), <code>since_line=0</code></td>
+          <td><code>{state (§5 machine), step_progress: {i, n, current_type, completed_types}, log_lines, next_line, error?, traceback_tail?, xopt_dump?, snapshot?, warnings}</code></td>
+          <td><span class="tag t-allow">allow</span> — read-only</td>
+        </tr>
+        <tr>
+          <td><code>snapshot_machine</code></td>
+          <td><code>label</code> (optional), <code>observe_pvs</code> (optional — extra <em>read-only</em> PVs recorded in a separate, never-restored <code>observables</code> section)</td>
+          <td><code>{ok, snapshot_file, values (restorable PV → value), observables, disconnected, nan_pvs, restorable (bool)}</code></td>
+          <td><span class="tag t-allow">allow</span> — read-only (with <code>observe_pvs</code> it doubles as the phase pre-check: beam present, dipole state, TCAV state — §7)</td>
+        </tr>
+        <tr>
+          <td><code>restore_machine</code></td>
+          <td><code>action="snapshot"</code> (write back a snapshot's <code>values</code>; needs <code>snapshot_file</code>) or <code>action="safe_state"</code> (run <code>reset_env</code>: screens out, TCAV → STDBY, FCUP out), <code>dry_run=false</code></td>
+          <td><code>{ok, report: {restored, failed, skipped}, before, verify}</code>; <code>dry_run</code> returns the would-be writes without touching hardware</td>
+          <td><span class="tag t-ask">ask</span> — writes PVs</td>
+        </tr>
+        <tr>
+          <td><code>stop_workflow</code></td>
+          <td><code>run_dir</code></td>
+          <td><code>{ok, status: sigterm_sent|already_gone, killed_during_step}</code> — does <b>not</b> restore; the skill runs the post-stop checklist (§6) and offers <code>restore_machine</code></td>
+          <td><span class="tag t-ask">ask</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout c-accent">
+      <span class="ct">Normalization &amp; validation (v2's, plus two pre-spawn checks)</span>
+      <code>steps</code> accepts a bare list, a <code>{steps: [...]}</code> dict, a single <code>{type: ...}</code> dict, or a YAML string; nested <code>params:</code> blocks are flattened. Runner-level keys (<code>dump_location</code>, <code>reset_env_after</code>, <code>logging_level</code>, <code>env</code>) found <em>inside a step</em> are stripped and reported in <code>stripped</code>. Pre-spawn rejection: <b>(a)</b> unknown step <code>type</code>s (against the 8 canonical names), <b>(b)</b> types whose handler is <code>None</code> here — <code>l0_phasing</code> off the FACET network resolves to <code>None</code> via runner.py's import guard, and calling it fails only <em>after</em> env construction with an opaque <code>'NoneType' object is not callable</code>; the server rejects it in milliseconds with "machine-only step". An <b>empty step list is allowed</b> only for the internal reset path (§5 <code>action</code>); <code>run_workflow</code> itself still refuses <code>steps=[]</code>.
+    </div>
+    <div class="callout c-amber">
+      <span class="ct">One run at a time — a real lock, not a convention</span>
+      <code>run_workflow</code> consults <code>registry.jsonl</code> (every launch registers there, custom <code>dump_location</code> included) and refuses to launch while any registered run is live. Liveness is <b>hostname + pid + pid start-time</b> (from <code>/proc/&lt;pid&gt;/stat</code>) all matching <code>status.json</code> — pid-alone checks break on shared NFS (server restarted on another s3df node) and on pid reuse. A status from another host is reported as <code>unknown-host</code>, not <code>died</code>. Two concurrent workflows fighting over the same magnets is never intended at FACET.
+    </div>
+  </section>
+
+  <section id="driver">
+    <h2><span class="num">5</span> The worker driver — the whole contract in one page</h2>
+    <p class="lead">A single file (<code>driver.py</code>, target &lt; 200 lines) spawned as <code>FACET_VENV_PY driver.py</code> with <code>cwd = run_dir</code>. Everything it does is observable through the files it writes.</p>
+    <pre><span class="c"># driver.py — pseudocode of the real flow</span>
+<span class="k">def</span> main():
+    opts = json.load(open(<span class="s">"driver_opts.json"</span>))
+    write_status(<span class="s">"starting"</span>, pid=os.getpid(), hostname=socket.gethostname(),
+                 pid_start_time=proc_start_time(os.getpid()))
+    <span class="k">try</span>:                                                  <span class="c"># setup failures must land in status.json too</span>
+        steps = yaml.safe_load(open(<span class="s">"steps.yaml"</span>))
+        env   = create_env()                              <span class="c"># needs BADGER_RESOURCES; torch/lcls_tools import cost here</span>
+        snapshot = capture_snapshot(env) <span class="k">if</span> opts[<span class="s">"snapshot_before"</span>] <span class="k">else</span> <span class="k">None</span>   <span class="c"># §6: per-PV, NaN-aware</span>
+    <span class="k">except</span> Exception:
+        write_status(<span class="s">"failed"</span>, error=..., traceback=...); sys.exit(<span class="y">1</span>)
+
+    <span class="k">if</span> opts[<span class="s">"action"</span>] == <span class="s">"reset"</span>:                         <span class="c"># internal safe-state path (restore_machine action="safe_state")</span>
+        reset_env(env); write_status(<span class="s">"completed"</span>); <span class="k">return</span>
+
+    write_status(<span class="s">"running"</span>)
+    <span class="k">try</span>:
+        run_automatic_workflow(                           <span class="c"># THE unified entrance, as an API</span>
+            workflow=steps, env=env, dump_location=<span class="s">"."</span>,
+            reset_env_after=opts[<span class="s">"reset_env_after"</span>],
+            logging_level=getattr(logging, opts[<span class="s">"logging_level"</span>].upper(), logging.INFO),  <span class="c"># API takes an int</span>
+        )
+        write_status(<span class="s">"completed"</span>)
+    <span class="k">except</span> Exception <span class="k">as</span> exc:
+        write_status(<span class="s">"failed"</span>, error=repr(exc), traceback=traceback.format_exc())
+        <span class="k">if</span> opts[<span class="s">"restore_on_error"</span>] <span class="k">and</span> snapshot <span class="k">and</span> snapshot[<span class="s">"restorable"</span>]:
+            report = restore_per_pv(env, snapshot[<span class="s">"values"</span>])   <span class="c"># §6: per-PV, continue-on-error, never raises</span>
+            write_status(<span class="s">"failed_restored"</span> <span class="k">if</span> <span class="k">not</span> report[<span class="s">"failed"</span>] <span class="k">else</span> <span class="s">"failed_restore_incomplete"</span>,
+                         restore_report=report)
+        sys.exit(<span class="y">1</span>)</pre>
+    <div class="card">
+      <h3 style="margin-top:0">State machine &amp; two contract rules</h3>
+      <div class="flow">
+        <span class="node">starting</span><span class="arrow">→</span>
+        <span class="node">running</span><span class="arrow">→</span>
+        <span class="node">completed</span>
+        <span class="node r">failed | failed_restored | failed_restore_incomplete</span>
+        <span class="node r">stopped (server marks on SIGTERM)</span>
+        <span class="node r">died (dead pid + non-terminal status)</span>
+      </div>
+      <ul>
+        <li><b>The driver never configures the root logger.</b> <code>run_automatic_workflow</code>'s <code>logging.basicConfig</code> is a no-op if a root handler already exists (it passes <code>force=True</code> only under pytest) — a careless <code>basicConfig</code> in driver.py would silently kill the runner's log file and blind the progress feed. Driver output goes to stdout → <code>driver.log</code> only.</li>
+        <li><b>Progress is parsed from the runner's own INFO lines</b> — <code>"Running workflow step: &lt;type&gt;"</code>, <code>"Step i/N parameters: …"</code>, <code>"Completed workflow step: &lt;type&gt; (step i/N) in …s"</code> (verified verbatim against runner.py). <code>check_workflow</code> adds a <code>warnings</code> entry if a run is <code>running</code> but no <code>automatic_workflow_*.log</code> has appeared within ~30 s — the tripwire for the root-logger mistake.</li>
+      </ul>
+      <p class="mini">SIGTERM from <code>stop_workflow</code> kills the process group mid-step; <b>no <code>finally</code> blocks run</b>, so neither the routine's own <code>@restore_on_error</code> nor Schottky's feedback re-enable executes. The server marks <code>stopped</code> and records <code>killed_during_step</code> (from the last parsed progress line) so the skill knows which post-stop checklist applies (§6).</p>
+    </div>
+  </section>
+
+  <section id="snapshot">
+    <h2><span class="num">6</span> Snapshot &amp; restore — semantics, honestly stated</h2>
+    <p class="lead">AGENT.md: <em>"capture the current machine state … if something goes wrong you can restore it."</em> v3 makes this a tool, states exactly what it covers, and defines every failure path.</p>
+    <div class="card">
+      <h3 style="margin-top:0">Three restore layers (who restores what, when)</h3>
+      <table>
+        <thead><tr><th>Layer</th><th>Trigger</th><th>Scope</th></tr></thead>
+        <tbody>
+          <tr><td><b>Routine-level</b> <code>@restore_on_error</code> (already upstream, all 8 handlers)</td><td>step <em>raises</em></td><td><code>env.variables</code> as of <em>step start</em> — plus each routine's own <code>finally</code> cleanup (Schottky feedback re-enable, TCAV amplitude restore). Does <b>not</b> run on process kill.</td></tr>
+          <tr><td><b>Driver-level</b> <code>restore_on_error: true</code> (opt-in at launch)</td><td>workflow raises (after the routine layer has already run)</td><td>The <em>pre-run</em> superset snapshot — intentionally overwrites the routine's step-start restore with the state before the whole chain. Per-PV, continue-on-error, reported in <code>restore_report</code>.</td></tr>
+          <tr><td><b>Operator-level</b> <code>restore_machine</code></td><td>operator asks (incl. after <code>stop_workflow</code>, which triggers no automatic restore)</td><td>Any chosen snapshot's <code>values</code>, or <code>safe_state</code> (= <code>reset_env</code>: screens out, TCAV STDBY, FCUP out). Always shown as <code>dry_run</code> first.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">What a snapshot covers — <code>SNAPSHOT_PVS</code></h3>
+      <ul>
+        <li><span class="tag t-reuse">env.variables</span> injector magnets (<code>SOLN:IN10:121</code>, skew + matching quads), 12 correctors, TCAV <code>KLYS:LI10:51:ADES/PDES</code>, L0B <code>KLYS:LI10:41:SFB_PDES</code></li>
+        <li><span class="tag t-new">gun / laser dicts</span> <code>KLYS:LI10:31:PDES</code> (gun phase — Schottky's actual scan knob), <code>OSC:LT10:20:FS_TGT_TIME</code> (Vitara timing — receives Schottky's final correction)</li>
+        <li><span class="tag t-new">mirror PVs</span> <code>MIRR:LT10:770:M2_MOTR_H/V</code> — <b>hardcoded constants</b> (as of 2026-07-01): laser_steering.py keeps its variable list as a function-local literal, so there is nothing importable; re-checking these is a post-fetch checklist item (§9). Alternative: upstream a module-level <code>LASER_STEERING_VARIABLES</code> constant.</li>
+        <li><span class="tag t-new">side-effect PVs</span> <code>KLYS:LI10:31:SFB_PDIS</code>, <code>SIOC:SYS1:ML03:AO502</code> (feedback enables), <code>FARC:IN10:241:PNEUMATIC</code> (FCUP) — Schottky flips these via raw <code>epics.caput</code> and re-enables only in <code>finally</code>; snapshotting them makes a <b>killed Schottky step fully recoverable</b>, which no v1/v2 tool could do.</li>
+      </ul>
+      <p><b>Still not covered</b> (deliberately): screen in/out targets and TCAV <code>mode_config</code> — transient measurement state, owned by <code>safe_state</code>/<code>reset_env</code>, not by "put the tune back". The per-step raw-<code>caput</code> audit that produced the side-effect list must be repeated after every <code>acr_manage.sh fetch</code> (§9).</p>
+    </div>
+    <div class="callout c-blue">
+      <span class="ct">Capture: per-PV, NaN-aware — not <code>env.get_variables()</code></span>
+      <code>env.get_variables</code> raises <code>BadgerInterfaceChannelError</code> on the <em>first</em> unconnectable PV and silently records timed-out channels as <code>NaN</code> — as a bulk call it can neither produce a <code>disconnected</code> list nor be trusted for restore. Capture therefore reads <b>per PV</b> through <code>env.interface</code> with a short timeout, collecting <code>values</code> / <code>disconnected</code> / <code>nan_pvs</code>. A snapshot with any disconnected or NaN <em>restorable</em> PV is marked <code>restorable: false</code>; <code>run_workflow</code> with <code>snapshot_before=true</code> then <b>reports and proceeds</b> (launch is not held hostage by one dead mirror PV) unless the operator asked for a guaranteed-restorable run. Snapshot provenance is recorded: <code>{label, run_dir, captured_at, hostname, per_pv_status}</code>.
+    </div>
+    <div class="callout c-rose">
+      <span class="ct">Restore: raw setpoint write-back — no limits pretense, no silent halt</span>
+      Restore writes each PV back individually via the env's interface with readback verification — <b>there is no limits enforcement in this path</b> (<code>set_variables</code> never consults bounds, and its settle logic only understands <code>:BCTRL</code>), and mirror/laser/TCAV PVs are restored by a path the routines themselves never exercise (they caput raw) — exactly what the VA round-trip in §9 must prove out. A bulk <code>set_variables</code> call would halt at the first failed write, leaving a mixed state with no report; v3's restore is <b>per-PV, continue-on-error</b>, returning <code>{restored, failed, skipped}</code> always. Whether to clamp restores against <code>DRVL/DRVH</code> is an open decision (§10). Upstream bug found during review, to be filed: the epics interface's set-failure branch itself crashes (<code>channel_outputs</code> KeyError) — more reason restore never relies on it.
+    </div>
+    <div class="callout c-amber">
+      <span class="ct">Which snapshot? Never "latest" silently</span>
+      The failure mode: run A breaks the machine; run B (a re-run, or a reset) snapshots the <em>already-broken</em> state; "put it back" restoring B's snapshot faithfully restores the damage. So <code>restore_machine</code> has <b>no default snapshot</b> — the skill enumerates candidates from the registry (label, run, captured_at, restorable flag), recommends the snapshot of the <em>first run in the current unresolved failure chain</em>, and the operator picks. <code>dry_run</code> output (current value → snapshot value, per PV) is always shown before the real write.
+    </div>
+  </section>
+
+  <section id="skill">
+    <h2><span class="num">7</span> The skill — <code>/facet-tune</code></h2>
+    <p class="lead">The skill is the parser and narrator; all control flow lives in the tools. Its skeleton:</p>
+    <div class="card">
+      <ol>
+        <li><b>Parse the request</b> → step list. Single procedure ("run TCAV phasing, scan 80–100") → one step; chained ("do the full bring-up", "laser steering then emittance") → ordered steps in the canonical <code>start_to_end.yml</code> order: <code>optimize_laser_steering → optimize_schottky → optimize_alignment → minimize_energy_spread → minimize_injector_emittance → tcav_phasing</code>. Parameter sourcing, in priority order: <b>(1)</b> the operator's values, verbatim; <b>(2)</b> the canonical <code>start_to_end.yml</code> value where it differs from the code default (currently: TCAV <code>tcav_on_amplitude: 4.0</code>, <code>max_scan_range: [80,100]</code>) — written into the YAML explicitly, never left implicit; <b>(3)</b> the routine's code default (omit the key). Never invent numbers.</li>
+        <li><b>Pre-check</b> — <code>snapshot_machine(observe_pvs=[…])</code> with the phase's health PVs (beam presence via BPM TMIT, dipole <code>BEND:IN10:661:BACT</code> — e-spread hard-requires ≈0.125 and only checks it <em>after</em> moving screens, so the skill checks first; TCAV state for phasing). Disconnected/NaN restorable PVs → tell the operator whether the run will be restorable before launching.</li>
+        <li><b>Show the YAML</b> + snapshot plan; confirm <code>reset_env_after</code> on the run that ends the session/chain; then <code>run_workflow(steps, run_name, snapshot_before=true)</code>; verify <code>stripped</code> is empty.</li>
+        <li><b>Monitor</b> — loop <code>check_workflow(run_dir, since_line)</code>; narrate <code>step_progress</code> and notable log lines; surface <code>warnings</code>; on <code>completed</code> report per-step timing + the xopt dump path.</li>
+        <li><b>Recover</b> — on <code>failed*</code>/<code>died</code>: triage the traceback (composition bug → fix the YAML and offer a re-run; machine/readback error → report, offer restore). On <code>stopped</code>: run the post-stop checklist — if <code>killed_during_step</code> is Schottky, feedbacks are OFF (<code>SFB_PDIS</code>/<code>AO502</code>) and the FCUP may be in; the snapshot covers them, so offer <code>restore_machine</code> (snapshot) and/or <code>safe_state</code>. On "restore the machine": enumerate snapshots (§6 — never silent-latest), show <code>dry_run</code>, then restore and read back.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Step reference the skill carries (from code signatures, 2026-07-01)</h3>
+      <table>
+        <thead><tr><th><code>type</code></th><th>operator-relevant params (all optional unless noted)</th></tr></thead>
+        <tbody>
+          <tr><td><code>optimize_laser_steering</code></td><td><code>initial_random_evaluations</code> (def 2), <code>n_steps</code> (def 30), <code>mirror_range_fraction</code> (def 0.01), <code>solenoid_range_fraction</code> (def 0.03)</td></tr>
+          <tr><td><code>optimize_schottky</code></td><td><code>config: {max_measure, design_range, visualize (def false)}</code> — <code>variable_name</code>/<code>observable_name</code> are <b>do-not-touch</b> (evaluate() hardcodes <code>control_phase</code>; overriding crashes the step). Scans gun phase <code>KLYS:LI10:31:PDES</code>; applies the final timing correction to the Vitara <code>FS_TGT_TIME</code>.</td></tr>
+          <tr><td><code>optimize_alignment</code></td><td><code>to_screen_name</code> (PR10571/PR10711), <code>n_steps</code>, <code>target_value</code>, <code>region_fraction</code></td></tr>
+          <tr><td><code>minimize_energy_spread</code></td><td><code>config: {phase_span, measurement_screen, initial_random_evaluations, n_steps, phase_tolerance}</code> — inserts PR10711 / retracts PR10571 itself; hard-requires dipole ≈ 0.125 (pre-check it)</td></tr>
+          <tr><td><code>minimize_injector_emittance</code></td><td><b><code>variables</code> REQUIRED</b> <code>{PV: [min,max]}</code>, <code>n_steps</code>, <code>min_joint_bmag_constraint</code> — screen fixed to PR10571 (auto-inserted), no <code>screen</code> key</td></tr>
+          <tr><td><code>tcav_phasing</code></td><td><code>tcav_on_amplitude</code> ⚠ code default 0.3, canonical 4.0; <code>max_scan_range</code> ⚠ code default [-10,10], canonical [80,100] — <b>always written explicitly, confirmed with the operator</b>; <code>n_initial_points</code>, <code>n_iterations</code>, <code>amplitude_tolerance</code>, <code>phase_tolerance</code>, <code>n_measurement_shots</code>, <code>min_transmission</code>, <code>upstream_bpm_name</code>/<code>downstream_bpm_name</code>, <code>verbose</code></td></tr>
+          <tr><td><code>measure_emittance</code></td><td><b><code>screen_name</code> REQUIRED</b> (PR10571/PR10711), <code>screen_settle_time</code>, <code>config_directory</code>, <code>screens</code> (per-screen target/config override)</td></tr>
+          <tr><td><code>l0_phasing</code></td><td><code>k</code> (4|8), <code>p0</code>, <code>pf</code>, <code>Nshots</code>, <code>makeplot</code> — machine-only (rejected pre-spawn off-ACR)</td></tr>
+        </tbody>
+      </table>
+      <p class="mini">Inclusion criterion: params an operator plausibly states in a request; internal knobs (BOED model dirs, callback hooks) are omitted deliberately. Anti-patterns carried forward: never put runner args in a step; never invent step types/params/values; never launch while a run is live; never re-run a failure without reading the traceback first.</p>
+    </div>
+  </section>
+
+  <section id="deploy">
+    <h2><span class="num">8</span> Wiring &amp; deployment</h2>
+    <p class="lead">Same mechanism as every Otter MCP: a <code>claude_code.servers</code> entry per config, materialized by <code>osprey claude regen</code>.</p>
+    <div class="card">
+      <pre><span class="c"># config.yml (s3df dev — VA/mock EPICS) and config.facet-acr.yml (ACR paths)</span>
+<span class="k">claude_code</span>:
+  <span class="k">servers</span>:
+    <span class="k">facet-tune</span>:
+      <span class="k">command</span>: <span class="s">"&lt;root&gt;/.venv/bin/python"</span>
+      <span class="k">args</span>: [<span class="s">"{project_root}/services/facet-tune-mcp/server.py"</span>]
+      <span class="k">env</span>:
+        <span class="k">BADGER_RESOURCES</span>: <span class="s">"&lt;root&gt;/facet-resources"</span>      <span class="c"># create_env() requirement</span>
+        <span class="k">FACET_VENV_PY</span>:    <span class="s">"&lt;root&gt;/.venv/bin/python"</span>       <span class="c"># interpreter for driver.py</span>
+        <span class="k">FACET_RUNS_ROOT</span>:  <span class="s">"{project_root}/facet_runs"</span>     <span class="c"># run dirs + registry.jsonl</span>
+        <span class="k">EPICS_CA_ADDR_LIST</span>: <span class="s">"${EPICS_CA_ADDR_LIST:-127.0.0.1}"</span>  <span class="c"># s3df default: VA. ACR: "${EPICS_CA_ADDR_LIST:-}" —</span>
+        <span class="k">EPICS_CA_AUTO_ADDR_LIST</span>: <span class="s">"NO"</span>                    <span class="c"># inherit the launch shell's gateway list (existing convention)</span>
+      <span class="k">permissions</span>:
+        <span class="k">allow</span>: [mcp__facet-tune__check_workflow, mcp__facet-tune__snapshot_machine]
+        <span class="k">ask</span>:   [mcp__facet-tune__run_workflow, mcp__facet-tune__restore_machine, mcp__facet-tune__stop_workflow]</pre>
+      <ul>
+        <li><b>Files added:</b> <code>Otter/services/facet-tune-mcp/server.py</code> + <code>driver.py</code>; <code>Otter/.claude/skills/facet-tune/SKILL.md</code>; the two config entries. Path-fixup needs nothing new (the service uses env-var paths, no hardcoded venv paths).</li>
+        <li><b>ACR deployment:</b> normal <code>acr_manage.sh sync facet</code> (autonomous-control now excluded — v3 <em>consumes</em> the ACR's own copy via the editable install, verified importable with all 8 handlers on facet-srv20), then push from mcclogin as printed, then <code>osprey claude regen</code> on the ACR — <b>run by the operator; nothing here writes to the prod server.</b></li>
+        <li><b>Writes posture (resolved explicitly):</b> <code>control_system.writes_enabled: false</code> on the ACR hard-blocks the <code>controls</code> MCP's <code>channel_write</code> only. FACET tuning writes ride the routines' own EPICS path — the same posture the ACR config already documents for Badger ("a separate code path that applies its own approval"). v3's gate is the <span class="tag t-ask">ask</span> permission tier + the skill's confirm-before-launch rule. This deliberately <em>replaces</em> v2's skill sentence ("if writes are disabled, do not launch") — which, taken literally with today's <code>writes_enabled: false</code>, would forbid every v3 run on the ACR. The v3 skill treats the flag as informational context, not a launch gate.</li>
+        <li><b>Retirement:</b> after ACR validation, remove <code>facet-mcp</code> + <code>facet-runner</code> entries from both configs, delete the two service dirs and two skills, regen. One commit, reversible.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="plan">
+    <h2><span class="num">9</span> Build &amp; validation plan</h2>
+    <ol>
+      <li><b>Server + driver skeleton</b> — <code>run_workflow</code> (normalize → validate types (incl. None-handler rejection) → write run dir → register → spawn driver) + <code>check_workflow</code> (state machine, registry listing, log-cursor + progress parse, missing-log warning). Smoke-test on s3df against the VA (<code>EPICS_CA_ADDR_LIST=127.0.0.1</code>).</li>
+      <li><b>Snapshot/restore</b> — per-PV NaN-aware capture with provenance; <code>restore_machine</code> with <code>action</code>, <code>dry_run</code>, per-PV continue-on-error report. <b>VA round-trip is the gate:</b> capture → perturb → restore → verify readbacks, explicitly covering the PVs the routines never restore through this path (mirrors, Vitara, TCAV ADES/PDES, feedback-enable PVs).</li>
+      <li><b>Stop + failure paths</b> — SIGTERM group-kill with <code>killed_during_step</code>; <code>died</code>/<code>unknown-host</code> detection (hostname+pid+start-time); <code>restore_on_error</code> branch incl. <code>failed_restore_incomplete</code>; unknown-type / machine-only / stripped-keys rejection tests; setup-failure (bad <code>BADGER_RESOURCES</code>) lands in <code>status.json</code>.</li>
+      <li><b>Skill</b> — <code>/facet-tune</code> SKILL.md: the §7 parameter table + sourcing priority, phase pre-check PV lists, post-stop checklist, snapshot-enumeration restore flow, single/chained/recovery phrasings.</li>
+      <li><b>Config wiring</b> — both configs + regen on s3df; verify tool list and permission tiers land in <code>.mcp.json</code>/settings.</li>
+      <li><b>Stage to ACR</b> — <code>acr_manage.sh sync facet</code> + operator push + operator regen; first live run: a <code>measure_emittance</code> single step (read-mostly), then the chain under supervision.</li>
+    </ol>
+    <div class="callout c-accent">
+      <span class="ct">Post-fetch checklist (append to <code>acr_manage.sh fetch</code> output)</span>
+      After every <code>fetch</code>: <b>(1)</b> re-diff step-handler signatures vs the skill's §7 table; <b>(2)</b> re-check the hardcoded mirror PVs against <code>laser_steering.py</code>; <b>(3)</b> re-audit all handlers for raw <code>epics.caput</code> side effects (the §6 side-effect list); <b>(4)</b> re-run the v3 test suite. Also file upstream: the epics interface set-failure <code>KeyError</code>, and (optionally) a module-level <code>LASER_STEERING_VARIABLES</code> constant.
+    </div>
+    <p class="mini">Everything through step 5 is testable on s3df without the machine; step 6 is operator-driven on the ACR.</p>
+  </section>
+
+  <section id="decisions">
+    <h2><span class="num">10</span> Decisions &amp; open questions (for iteration)</h2>
+    <div class="card">
+      <table>
+        <thead><tr><th>Decision</th><th>Proposal</th><th>Alternatives</th></tr></thead>
+        <tbody>
+          <tr><td>Names</td><td>server <code>facet-tune</code>, skill <code>/facet-tune</code>, dir <code>services/facet-tune-mcp/</code></td><td>keep <code>facet-runner</code> name and upgrade in place (less churn, muddier history)</td></tr>
+          <tr><td>Snapshot breadth</td><td>variables ∪ gun ∪ laser ∪ mirrors (hardcoded) ∪ side-effect PVs (feedbacks, FCUP)</td><td>strict AGENT.md (<code>env.variables</code> only — simpler, but killed-Schottky and laser/mirror state unrecoverable)</td></tr>
+          <tr><td><code>restore_on_error</code> default</td><td><b>false</b> — restoring writes PVs; an operator should be in the loop after a failure (the routines' own step-level restore still applies)</td><td>true for chained overnight runs, per-launch opt-in (supported already)</td></tr>
+          <tr><td>Restore limits clamp</td><td>none — restore writes back values the machine <em>had</em>; <code>dry_run</code> + per-PV report is the safety net</td><td>clamp vs <code>DRVL/DRVH</code> (protects against a corrupt snapshot at the cost of silently partial restores)</td></tr>
+          <tr><td>Pre-check</td><td><code>snapshot_machine(observe_pvs)</code> — observables recorded, never restored; no separate tool</td><td>keep v2's standalone <code>precheck_machine(pvs)</code> (a 6th, purely read-only tool)</td></tr>
+          <tr><td>Partial snapshot at launch</td><td>report + proceed (<code>restorable: false</code> flagged to operator)</td><td>abort launch unless operator overrides (safer, but one dead mirror PV blocks all tuning)</td></tr>
+          <tr><td>Progress feed</td><td>parse the runner's own INFO log lines (zero upstream changes)</td><td>patch a per-step callback into upstream runner.py (cleaner, but a divergence to maintain against ACR edits)</td></tr>
+          <tr><td>Concurrency</td><td>global registry lock: hostname+pid+start-time liveness, covers custom dump_locations</td><td>allow parallel runs with distinct dump_locations (no FACET use case)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout c-amber">
+      <span class="ct">Risks to watch</span>
+      <b>(1)</b> <code>restore_machine</code> writes PVs through a path most routines never exercise for mirrors/laser/TCAV — the VA round-trip in §9 step 2 is the gate before any ACR use, and <code>dry_run</code> is mandatory in every skill flow. <b>(2)</b> The ACR repo keeps evolving under us — the §9 post-fetch checklist (signatures, mirror PVs, caput audit) exists precisely because two of this doc's own rev-1 claims were already stale against the fetched code. <b>(3)</b> <code>create_env()</code> import cost (torch + lcls_tools) is paid per run/snapshot/restore — acceptable for hours-long tunes; if snapshot latency ever matters, that's the one place a persistent worker would return. <b>(4)</b> The TCAV parameter trap (code defaults ≠ canonical values) is handled by skill policy, not code — a future step with the same pattern needs the same §7 sourcing rule.
+    </div>
+  </section>
+
+</main>
+
+<footer><div class="wrap">
+  Otter · FACET-II auto-tune v3 — one skill, one MCP, the runner API · proposal 2026-07-01 · rev 2 (post-review: 3-lens adversarial panel; TCAV-default trap, routine-level <code>@restore_on_error</code>, Schottky side-effect PVs, per-PV snapshot/restore semantics, registry lock, writes-posture resolution folded in) · supersedes <code>auto-tune-facet-yaml-plan.html</code> (v2) and the v1 per-stage driver.
+</div></footer>
+
+</body>
+</html>

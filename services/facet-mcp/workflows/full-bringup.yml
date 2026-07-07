@@ -1,0 +1,42 @@
+# Full FACET-II injector bring-up — 6 verified stages.
+# Each step runs: check (requires) -> run -> verify -> retry (relaxed) -> proceed.
+# `type` values are the autonomous-control (AGENT.md) canonical names.
+defaults:
+  retry:   {max_attempts: 2}
+  on_fail: pause                 # on persistent failure: halt + surface to the operator
+
+steps:
+  # 1. solenoid + mirror alignment (BAX; no scalar objective → verify by completion)
+  - type: optimize_laser_steering
+    params: {n_steps: 30}
+    verify: {min_n_evals: 30}
+    retry:  {relax: {n_steps: "+20"}}
+
+  # 2. laser-RF T0 timing (BOED) — REQUIRED after the alignment; verify by completion
+  - type: optimize_schottky
+    requires: [optimize_laser_steering]
+    params:  {config: {max_measure: 100}}
+
+  # 3. emittance optimization + matching (BO; feasible-best emittance under bmag<1.5)
+  - type: minimize_injector_emittance
+    requires: [optimize_schottky]
+    params:  {n_steps: 3}
+    verify:  {target_emittance: 1.5, bmag_max: 1.5}
+    retry:   {relax_verify: {target_emittance: 1.8, bmag_max: 1.8}}
+
+  # 4. downstream beam steering (extremum-seeking on IN10/LI11 correctors)
+  - type: optimize_alignment
+    params: {to_screen_name: PR10571, n_steps: 100, region_fraction: 0.15}
+    verify: {target_norm: 1.0}
+    retry:  {relax: {n_steps: "+100", region_fraction: 0.25}, relax_verify: {target_norm: 2.0}}
+
+  # 5. TCAV phasing (BO over TCAV phase; drives TCAV amplitude to 0.3 during the scan)
+  - type: tcav_phasing
+    params: {tcav_on_amplitude: 0.3}
+    verify: {target_offset: 0.01}
+    retry:  {relax: {n_iterations: "+10"}}
+
+  # 6. energy-spread minimization (BO over the LI10:41 klystron phase)
+  - type: minimize_energy_spread
+    verify: {min_relative_improvement: 0.30}
+    retry:  {relax: {config: {n_steps: 10}}, relax_verify: {min_relative_improvement: 0.15}}

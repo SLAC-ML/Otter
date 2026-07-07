@@ -3,9 +3,10 @@
 # fix_venv_paths.sh — rewrite hard-coded paths inside a venv tree that
 # was rsync'd from s3df to a different host.
 #
-# Handles BOTH venvs under AgenticOpt:
-#   .venv         — main Otter/Badger venv (xopt 2.x, claude_agent_sdk)
-#   .facet-venv   — FACET stage scripts venv (xopt 3.x, ml_tto/etc.)
+# Handles the unified venv under AgenticOpt:
+#   .venv  — agent framework (claude_agent_sdk, osprey, badger) + FACET
+#            stage-script stack (ml_tto/lcls_tools/bax/gpsr/autonomous_control),
+#            all on xopt 3.1.2 (.facet-venv retired).
 #
 # Usage:
 #   fix_venv_paths.sh <target-root> [portable-python-bin] [physical-root]
@@ -98,8 +99,9 @@ echo "Physical root (where files live): ${PHYSICAL_ROOT}"
 echo "Portable python: ${PORTABLE_PY}"
 echo
 
+# Single unified venv (.venv) carries both the agent framework and the FACET
+# stage-script stack; .facet-venv was retired in the venv-unification step.
 fix_one_venv "${PHYSICAL_ROOT}/.venv"       true
-fix_one_venv "${PHYSICAL_ROOT}/.facet-venv" false
 
 echo
 echo "Done."

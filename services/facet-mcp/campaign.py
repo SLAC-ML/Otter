@@ -99,19 +99,19 @@ def start_campaign(
             "ok": False,
             "error": (
                 "FACET_VENV_PY not set or not executable. Export it in "
-                "launch_acr.sh: FACET_VENV_PY=<AgenticOpt>/.facet-venv/bin/python"
+                "launch_acr.sh: FACET_VENV_PY=<AgenticOpt>/.venv/bin/python"
             ),
         }
 
     log_path = d / "worker.log"
     log_fp = open(log_path, "wb")
 
-    # The worker imports facet modules + the inj_emit Environment.
-    # Ensure PYTHONPATH includes AgenticOpt (for `import facet.*`).
+    # The stage routines come from the editable `autonomous_control` package, and
+    # env_worker bootstraps the inj_emit Environment's sys.path itself (via
+    # BADGER_RESOURCES) — so NO AgenticOpt prepend is needed. It previously let a
+    # stray `import facet.*` resolve to the retired AgenticOpt/facet copy; dropping
+    # it means a stale on-ACR copy can never be picked up.
     env = os.environ.copy()
-    agentic_root = Path(facet_py).resolve().parent.parent.parent
-    pp = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = f"{agentic_root}:{pp}" if pp else str(agentic_root)
     env["FACET_CAMPAIGN_DIR"] = str(d)
     env["FACET_CAMPAIGN_ID"] = campaign_id
 

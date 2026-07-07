@@ -12,7 +12,7 @@ project_name: "Otter"
 build_dir: ./build
 
 # Root directory (absolute path)
-project_root: /sdf/group/mli/zhezhang/AgenticOpt/Otter
+project_root: /Users/zhezhang/Agentic/Otter
 
 # ============================================================
 # API CONFIGURATION
@@ -170,7 +170,7 @@ control_system:
   # Options:
   #   - mock: Development mode (accepts any channel names, no hardware)
   #   - epics: Production EPICS control system
-  type: epics  # <-- pointed at the LOCAL virtual accelerator on 127.0.0.1:5064 (not the real machine)
+  type: mock  # local Mac setup: no EPICS / virtual accelerator — mock connector accepts any channel names
 
   # Write Access Control - Master safety switch for hardware control
   # This is OPERATOR-LEVEL authorization (always hard-stops if false)
@@ -448,7 +448,7 @@ ariel:
   # ReAct agent configuration
   # provider: references api.providers for credentials (api_key, base_url)
   reasoning:
-    provider: cborg  # References api.providers.cborg for credentials
+    provider: amsc  # local setup: only AMSC_I2_API_KEY is provisioned
     model_id: haiku
     max_iterations: 5
     temperature: 0.1
@@ -465,8 +465,8 @@ ariel:
 
 logbook:
   composition:
-    provider: stanford
-    model_id: claude-haiku-4-5
+    provider: amsc
+    model_id: claude-haiku
     default_tier: haiku   # Options: haiku | sonnet | opus
 
 # ============================================================
@@ -504,15 +504,15 @@ artifact_server:
 claude_code:
   servers:
     badger-archive:
-      command: "/sdf/group/mli/zhezhang/AgenticOpt/.venv/bin/python"
+      command: "/Users/zhezhang/Agentic/.venv/bin/python"
       args: ["{project_root}/services/badger-archive-mcp/server.py"]
       env:
-        BADGER_ARCHIVE_ROOT: "${BADGER_ARCHIVE_ROOT:-/sdf/group/mli/zhezhang/AgenticOpt/badger-archive}"
-        BADGER_RESOURCES_ROOT: "${BADGER_RESOURCES_ROOT:-/sdf/group/mli/zhezhang/AgenticOpt/badger-resources}"
-        BADGER_PLUGIN_ROOT: "${BADGER_PLUGIN_ROOT:-/sdf/group/mli/zhezhang/AgenticOpt/badger-resources/dev/plugins}"
-        KNOWLEDGE_ROOT: "${KNOWLEDGE_ROOT:-/sdf/group/mli/zhezhang/AgenticOpt/Otter/data/knowledge}"
+        BADGER_ARCHIVE_ROOT: "${BADGER_ARCHIVE_ROOT:-/Users/zhezhang/Agentic/badger-archive}"
+        BADGER_RESOURCES_ROOT: "${BADGER_RESOURCES_ROOT:-/Users/zhezhang/Agentic/badger-resources}"
+        BADGER_PLUGIN_ROOT: "${BADGER_PLUGIN_ROOT:-/Users/zhezhang/Agentic/badger-resources/dev/plugins}"
+        KNOWLEDGE_ROOT: "${KNOWLEDGE_ROOT:-/Users/zhezhang/Agentic/Otter/data/knowledge}"
         OTTER_ROOT: "{project_root}"
-        OTTER_EPICS_GATEWAY: "${OTTER_EPICS_GATEWAY:-134.79.151.21:5065}"
+        OTTER_BADGER_BIN: "${OTTER_BADGER_BIN:-/Users/zhezhang/Agentic/.venv/bin/badger}"
         PYTHONPATH: "{project_root}/services/badger-archive-mcp"
       permissions:
         allow:
@@ -525,37 +525,8 @@ claude_code:
           - mcp__badger-archive__read_live_machine
         ask:
           - mcp__badger-archive__save_routine_draft
-    # FACET-II 5-stage autonomous bring-up driver (off-ACR: no live PVs,
-    # but useful for tool surface smoke testing).
-    facet-mcp:
-      command: "/sdf/group/mli/zhezhang/AgenticOpt/.venv/bin/python"
-      args: ["{project_root}/services/facet-mcp/server.py"]
-      env:
-        BADGER_RESOURCES: "${BADGER_RESOURCES:-/sdf/group/mli/zhezhang/AgenticOpt/facet-resources}"
-        FACET_VENV_PY: "${FACET_VENV_PY:-/sdf/group/mli/zhezhang/AgenticOpt/.facet-venv/bin/python}"
-        OTTER_ROOT: "{project_root}"
-        PYTHONPATH: "{project_root}/services/facet-mcp"
-        # Local virtual-accelerator (VA) EPICS mock on this node: point Channel
-        # Access at the VA runner (va-rig/run_va.py) instead of the real network.
-        # Override / remove these to talk to a real IOC. See va-rig/FEASIBILITY.md.
-        EPICS_CA_ADDR_LIST: "${EPICS_CA_ADDR_LIST:-127.0.0.1}"
-        EPICS_CA_AUTO_ADDR_LIST: "${EPICS_CA_AUTO_ADDR_LIST:-NO}"
-      permissions:
-        allow:
-          - mcp__facet-mcp__facet_campaign_status
-          - mcp__facet-mcp__verify_facet_stage
-          - mcp__facet-mcp__inspect_facet_dump
-          - mcp__facet-mcp__poll_facet_stage
-        ask:
-          - mcp__facet-mcp__start_facet_campaign
-          - mcp__facet-mcp__stop_facet_campaign
-          - mcp__facet-mcp__run_facet_laser_steering
-          - mcp__facet-mcp__run_facet_schottky
-          - mcp__facet-mcp__run_facet_emittance_opt
-          - mcp__facet-mcp__run_facet_beam_steering
-          - mcp__facet-mcp__run_facet_tcav_phasing
-          - mcp__facet-mcp__run_facet_energy_spread
-          - mcp__facet-mcp__run_facet_6d_diagnostic
+    # FACET-II MCP servers (facet-mcp, facet-runner) removed for the local Mac
+    # setup — ACR/FACET-specific; restore from git history if needed.
   # servers:                 # Override server settings (example)
   #   my-server:             # Add a custom MCP server
   #     command: "node"
@@ -580,7 +551,7 @@ claude_code:
   #     - Bash                # Example: allow Bash for trusted facility
   # provider: stanford
   # default_model: claude-haiku-4-5   # Options: haiku, sonnet, opus
-  provider: slac
+  provider: amsc
   default_model: opus   # Options: haiku, sonnet, opus
   #
   # Override model IDs per tier (optional):

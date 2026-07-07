@@ -20,10 +20,14 @@
 #
 # The sync includes:
 #   • Otter, Badger, osprey       — main agent stack
-#   • facet, lcls-tools, ml-tto,
-#     bax_algorithms, gpsr        — FACET autonomous-control source
-#   • .venv                       — main venv (claude SDK + badger)
-#   • .facet-venv                 — FACET stack venv (xopt 3.x, ml_tto)
+#   • ml-tto, lcls-tools,
+#     bax_algorithms, gpsr        — FACET stage-script source (editable in .venv)
+#   • autonomous-control          — EXCLUDED from sync: the ACR copy has
+#                                   machine-side edits and is the source of
+#                                   truth; fetch changes BACK to s3df instead
+#                                   of pushing (see fetch_autonomous_control)
+#   • .venv                       — unified venv: claude SDK + badger + FACET
+#                                   stack (ml_tto/lcls_tools/etc., xopt 3.1.2)
 #   • facet-resources/            — DATA ARTIFACT (Badger plugins,
 #                                   aboed BOED .pt models, base/)
 #   • .python-3.11/  (facet only) — bundled portable interpreter
@@ -31,6 +35,8 @@
 # Usage:
 #   ./acr_manage.sh sync   [lcls|facet]   -- stage code + venvs + data
 #   ./acr_manage.sh status [lcls|facet]   -- check ACR deployment + LLM
+#   ./acr_manage.sh fetch  [facet]        -- pull ACR autonomous-control
+#                                            edits back into the s3df repo
 # ============================================================
 
 set -euo pipefail
@@ -43,7 +49,13 @@ S3DF_USER="zhezhang"
 UV_PY_SRC="/sdf/home/z/zhezhang/.local/share/uv/python/cpython-3.11.14-linux-x86_64-gnu"
 
 # ---- Per-target configuration ----
-TARGET="${2:-lcls}"
+# fetch is a FACET-only flow (machine-side autonomous-control edits live on
+# the FACET ACR), so it defaults to facet; sync/status keep the lcls default.
+if [ "${1:-}" = "fetch" ]; then
+  TARGET="${2:-facet}"
+else
+  TARGET="${2:-lcls}"
+fi
 case "${TARGET}" in
   lcls)
     ACR_HOST="lcls-srv01"; ACR_USER="physics"
@@ -89,6 +101,9 @@ do_sync() {
     mkdir -p "${STAGING}"
     rsync -a --info=progress2 \
         --delete \
+        `# autonomous-control: ACR copy has machine-side edits (source of` \
+        `# truth) — never push from s3df; use './acr_manage.sh fetch' to pull` \
+        --exclude='/autonomous-control/' \
         --exclude='/badger-archive/' \
         --exclude='/badger-resources/' \
         --exclude='/Otter-legacy/' \
@@ -114,13 +129,13 @@ do_sync() {
         --exclude='.venv/lib/python3.11/site-packages/google_auth*/' \
         --exclude='.venv/lib/python3.11/site-packages/google_api_core/' \
         --exclude='.venv/lib/python3.11/site-packages/grpc/' \
-        --exclude='.facet-venv/lib/python3.11/site-packages/jupyterlab/' \
-        --exclude='.facet-venv/lib/python3.11/site-packages/jupyter_server/' \
-        --exclude='.facet-venv/lib/python3.11/site-packages/jupyterlab_*/' \
-        --exclude='.facet-venv/lib/python3.11/site-packages/notebook/' \
-        --exclude='.facet-venv/lib/python3.11/site-packages/notebook_shim/' \
-        --exclude='.facet-venv/share/jupyter/' \
-        --exclude='.facet-venv/share/jupyterlab/' \
+        --exclude='.venv/lib/python3.11/site-packages/jupyterlab/' \
+        --exclude='.venv/lib/python3.11/site-packages/jupyter_server/' \
+        --exclude='.venv/lib/python3.11/site-packages/jupyterlab_*/' \
+        --exclude='.venv/lib/python3.11/site-packages/notebook/' \
+        --exclude='.venv/lib/python3.11/site-packages/notebook_shim/' \
+        --exclude='.venv/share/jupyter/' \
+        --exclude='.venv/share/jupyterlab/' \
         "${S3DF_ROOT}/" "${STAGING}/"
     ok "Code + venvs + data artifacts staged at ${STAGING}/"
     echo ""
@@ -169,8 +184,12 @@ do_sync() {
     echo "  # NB: do NOT use --info=progress2 — it builds the whole ~100k-file"
     echo "  #     list in memory upfront and mcclogin OOM-kills it; plain"
     echo "  #     incremental-recursive rsync streams with low memory."
+    echo "  # --exclude autonomous-control/: protects the ACR-side repo (its"
+    echo "  #   machine edits are the source of truth) from being overwritten"
+    echo "  #   or --delete'd by this push."
     echo "  rsync -az ${DELETE_FLAG} --partial --info=name0,stats2 \\"
     echo "      --exclude='Otter/_agent_data/' --exclude='Otter/logs/' \\"
+    echo "      --exclude='autonomous-control/' \\"
     echo "      ~/group/${STAGING_BASENAME}/ ${ACR_USER}@${ACR_HOST}:${ACR_ROOT}/"
     echo ""
     echo "Then launch Otter on ${ACR_HOST}:"
@@ -178,6 +197,36 @@ do_sync() {
     echo "  ${ACR_ROOT}/.venv/bin/python -c 'import osprey, badger.routine; print(\"ok\")'"
     echo "  ./launch_acr.sh ${TARGET}"
     echo ""
+}
+
+# ---- fetch ----
+# Pull the ACR-side autonomous-control tree back into the s3df git repo.
+# The ACR copy is edited in place on the machine (it has no network, so no
+# git push) — this is the ONLY sanctioned direction for autonomous-control:
+# ACR → s3df. The s3df repo is git-tracked, so review with `git diff` after.
+# READ-only on the ACR; never deletes s3df-side files (no --delete).
+do_fetch() {
+    local AC_LOCAL="${S3DF_ROOT}/autonomous-control"
+    info "Fetching autonomous-control from ${ACR_USER}@${ACR_HOST}:${ACR_ROOT}/autonomous-control/"
+    if [ -n "$(git -C "${AC_LOCAL}" status --porcelain 2>/dev/null)" ]; then
+        warn "s3df autonomous-control has uncommitted changes — they may be"
+        warn "overwritten by newer ACR files. Review 'git status' first, or"
+        warn "commit/stash, then re-run."
+    fi
+    rsync -av --partial \
+        --exclude='.git/' \
+        --exclude='__pycache__/' \
+        --exclude='*.pyc' \
+        --exclude='.ipynb_checkpoints/' \
+        --exclude='*.egg-info/' \
+        `# editor backup droppings from machine-side editing` \
+        --exclude='*~' \
+        -e "ssh -A -J ${S3DF_USER}@${MCC_HOST}" \
+        "${ACR_USER}@${ACR_HOST}:${ACR_ROOT}/autonomous-control/" \
+        "${AC_LOCAL}/"
+    ok "Fetched. Review what came back:"
+    echo "  git -C ${AC_LOCAL} status"
+    echo "  git -C ${AC_LOCAL} diff"
 }
 
 # ---- status ----
@@ -225,10 +274,12 @@ do_status() {
 case "${1:-}" in
     sync)   do_sync ;;
     status) do_status ;;
+    fetch)  do_fetch ;;
     *)
-        echo "Usage: $0 {sync|status} [lcls|facet]"
+        echo "Usage: $0 {sync|status|fetch} [lcls|facet]"
         echo "  sync    Stage code + slim venvs (+ portable py for facet) for transfer"
         echo "  status  Check deployment + LLM reachability on the ACR"
+        echo "  fetch   Pull ACR autonomous-control edits back to the s3df repo"
         echo "  target  lcls (default) | facet"
         exit 1
         ;;

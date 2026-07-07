@@ -1,0 +1,8 @@
+# Emittance optimization only — one verified stage.
+# Handy when the operator already has a steered, timed beam and just wants to
+# (re)optimize injector emittance + matching.
+steps:
+  - type: minimize_injector_emittance
+    params: {n_steps: 3}
+    verify: {target_emittance: 1.5, bmag_max: 1.5}
+    retry:  {max_attempts: 2, relax_verify: {target_emittance: 1.8, bmag_max: 1.8}}
